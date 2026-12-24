@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ransomguard-fl"
+version = "0.1.0"
+description = "Collaborative ransomware detection using federated learning"
+requires-python = ">=3.10"
+# Add dependencies here as each service is built.
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["shared*", "client*", "coordinator*", "api*", "simulator*", "experiments*"]

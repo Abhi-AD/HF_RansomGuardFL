@@ -1,0 +1,39 @@
+# Datasets stay local; only the folder layout is tracked
+data/**
+!data/**/
+!data/**/.gitkeep
+
+# Secrets and certificates
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Dashboard
+node_modules/
+dashboard/dist/
+
+# Local databases and trained models
+*.db
+*.sqlite3
+*.pt
+*.pth
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

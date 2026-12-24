@@ -1,0 +1,1 @@
+"""Client status endpoints."""
