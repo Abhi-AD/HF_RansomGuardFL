@@ -7,17 +7,20 @@ export function Alerts({ alerts, act }: Props) {
   if (alerts.length === 0) return null;
   return (
     <div className="alerts">
-      <h3>Alerts</h3>
+      <h3>Latest alerts</h3>
       <ul aria-live="polite">
         {alerts.slice(0, 5).map((alert) => (
-          <li key={alert.id} className={alert.reviewed ? "reviewed" : undefined}>
+          <li key={alert.id}>
             <div>
-              <p><strong>{computerName(alert.client_id)}</strong> at {new Date(alert.created_at).toLocaleTimeString()}</p>
-              <p className="hint">{alert.reasons.map(reason).join(". ")}</p>
-              {!alert.simulated && <p className="hint">False alarm: no attack was running.</p>}
+              <p><strong>{computerName(alert.client_id)}</strong></p>
+              <p className="quiet">{new Date(alert.created_at).toLocaleTimeString()}, risk {Math.round(alert.risk * 100)}</p>
+            </div>
+            <div>
+              <p>{alert.reasons.map(reason).join(". ")}</p>
+              {!alert.simulated && <p className="quiet">False alarm: no attack was running.</p>}
             </div>
             {alert.reviewed
-              ? <span className="hint">Seen</span>
+              ? <span className="quiet">Seen</span>
               : <button onClick={() => act(() => reviewAlert(alert.id))}>Mark as seen</button>}
           </li>
         ))}

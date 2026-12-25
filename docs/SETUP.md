@@ -19,9 +19,9 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 
 ## Demo
 1. Select **Start training**. 25 rounds take about 30 seconds.
-2. Open **Is learning together better than learning alone?**
-3. Under **Check a file**, try a ransomware file and a safe one.
-4. Under **Watch the computers**, simulate an attack. An alert appears within about 10 seconds.
+2. Under **Is learning together better than learning alone?**, compare the lines, then switch to the activity monitor.
+3. Under **Check a file it has never seen**, try a ransomware file and a safe one, then **Check 10 mixed files**.
+4. Under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds.
 
 ## The two models
 | Model | Judges | Trained on |

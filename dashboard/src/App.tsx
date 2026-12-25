@@ -1,13 +1,33 @@
 import { useState } from "react";
-import { startTraining } from "./api";
-import { Alerts } from "./components/Alerts";
-import { Computers } from "./components/Computers";
+import { startTraining, type Run } from "./api";
 import { FileCheck } from "./components/FileCheck";
-import { Results } from "./components/Results";
+import { Learning } from "./components/Learning";
+import { Monitor } from "./components/Monitor";
+import { Network } from "./components/Network";
+import { percent } from "./format";
 import { useSnapshot } from "./useSnapshot";
 
+const PITCH = {
+  title: "Computers learn to spot ransomware together",
+  text: "Each one keeps its own data and shares only what its model learned.",
+};
+
+/** The main result in one sentence, or the pitch when there is no clear result to report. */
+function headline(run: Run | null): typeof PITCH {
+  const last = run?.status === "completed" ? run.rounds.at(-1) : undefined;
+  const alone = last ? Object.values(last.alone).map((models) => models.files.recall) : [];
+  if (!last || alone.length === 0) return PITCH;
+  const together = percent(last.federated.files.recall);
+  const best = percent(Math.max(...alone));
+  if (last.federated.files.recall <= Math.max(...alone) || together === best) return PITCH;
+  return {
+    title: `Learning together catches ${together} of malware`,
+    text: `The best computer learning alone catches ${best}. Each one keeps its own data and shares only what its model learned.`,
+  };
+}
+
 export function App() {
-  const { snapshot, connected, refresh } = useSnapshot();
+  const { snapshot, history, connected, refresh } = useSnapshot();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,55 +47,63 @@ export function App() {
   // A machine only has a risk score once it holds a finished model.
   const ready = run?.status === "completed" || machines.some((m) => m.risk !== null);
   const last = run?.rounds.at(-1);
+  const { title, text } = headline(run);
 
   return (
     <>
       <header>
-        <p className="brand">RansomGuard FL</p>
-        <h1>Computers learn to spot ransomware together</h1>
-        <p>Each one keeps its own data. Only what it learned is shared.</p>
+        <div className="wrap">
+          <div className="topbar">
+            <p className="brand">RansomGuard FL</p>
+            <p>{!connected ? "Server not reachable"
+              : `${machines.filter((m) => m.online).length} of ${machines.length} computers online`}</p>
+          </div>
+
+          <div className="hero">
+            <div>
+              <h1>{title}</h1>
+              <p className="lede">{text}</p>
+              <div className="train">
+                <button className="primary" disabled={!connected || training || starting} onClick={async () => {
+                  setStarting(true);
+                  await act(() => startTraining());
+                  setStarting(false);
+                }}>
+                  {training ? "Training…" : ready ? "Train again" : "Start training"}
+                </button>
+                {training && (
+                  <div>
+                    <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
+                    <p>Round {Math.min(run.rounds.length + 1, run.total_rounds)} of {run.total_rounds}</p>
+                  </div>
+                )}
+                {run?.status === "failed" && <p>Training stopped. {run.message}</p>}
+              </div>
+              {last && (
+                <dl className="figures">
+                  <div><dt>of ransomware files caught</dt><dd>{percent(last.federated.files.ransomware_recall)}</dd></div>
+                  <div><dt>of safe files wrongly flagged</dt><dd>{percent(last.federated.files.false_positive_rate)}</dd></div>
+                  <div><dt>of simulated attacks spotted</dt><dd>{percent(last.federated.activity.recall)}</dd></div>
+                </dl>
+              )}
+            </div>
+            <Network machines={machines} progress={snapshot?.progress ?? null} />
+          </div>
+        </div>
       </header>
 
+      {(!connected || error) && (
+        <p className="banner" role="alert">
+          {error ?? <>Can’t reach the server. Check that <code>python run.py</code> is still running.</>}
+        </p>
+      )}
+
       <main>
-        {!connected && (
-          <p className="banner" role="alert">
-            Can’t reach the server. Check that <code>python run.py</code> is still running.
-          </p>
-        )}
-        {error && <p className="banner" role="alert">{error}</p>}
-
-        <section aria-labelledby="train">
-          <h2 id="train"><span aria-hidden="true">1</span>Train the protection</h2>
-          <button className="primary" disabled={!connected || training || starting} onClick={async () => {
-            setStarting(true);
-            await act(() => startTraining());
-            setStarting(false);
-          }}>
-            {training ? "Training…" : ready ? "Train again" : "Start training"}
-          </button>
-          {training && (
-            <>
-              <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
-              <p className="hint" role="status">Round {Math.min(run.rounds.length + 1, run.total_rounds)} of {run.total_rounds}</p>
-            </>
-          )}
-          {run?.status === "failed" && <p className="hint">Training stopped. {run.message}</p>}
-          {last && <Results round={last} />}
-        </section>
-
-        <section aria-labelledby="check">
-          <h2 id="check"><span aria-hidden="true">2</span>Check a file</h2>
-          <FileCheck ready={ready} act={act} />
-        </section>
-
-        <section aria-labelledby="watch">
-          <h2 id="watch"><span aria-hidden="true">3</span>Watch the computers</h2>
-          <Computers machines={machines} ready={ready} act={act} />
-          <Alerts alerts={snapshot?.alerts ?? []} act={act} />
-        </section>
-
-        <footer>A demonstration. It does not yet protect real computers.</footer>
+        <Learning run={run} learners={machines.map((m) => m.id)} />
+        <FileCheck ready={ready} act={act} />
+        <Monitor machines={machines} history={history} alerts={snapshot?.alerts ?? []} ready={ready} act={act} />
       </main>
+      <footer>A demonstration. It does not yet protect real computers.</footer>
     </>
   );
 }

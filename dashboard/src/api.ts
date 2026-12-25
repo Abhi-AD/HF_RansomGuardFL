@@ -56,7 +56,15 @@ export type FileResult = {
   reasons: { label: string; value: number; typical: number }[];
 };
 
-export type Snapshot = { machines: Machine[]; run: Run | null; alerts: Alert[] };
+/** The round being collected now, while training is running. */
+export type Progress = { round: number; responded: string[]; participants: string[] };
+
+export type Snapshot = {
+  machines: Machine[];
+  run: Run | null;
+  progress: Progress | null;
+  alerts: Alert[];
+};
 
 async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(`/api${path}`, {
@@ -77,10 +85,10 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 export async function getSnapshot(): Promise<Snapshot> {
   const [machines, latest, alerts] = await Promise.all([
     request<Machine[]>("/clients"),
-    request<{ run: Run | null }>("/runs/latest"),
+    request<{ run: Run | null; progress: Progress | null }>("/runs/latest"),
     request<Alert[]>("/alerts"),
   ]);
-  return { machines, run: latest.run, alerts };
+  return { machines, run: latest.run, progress: latest.progress, alerts };
 }
 
 export const startTraining = () => request("/runs", "POST", {});
