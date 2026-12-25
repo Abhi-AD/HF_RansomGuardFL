@@ -18,6 +18,16 @@ export const learnerDash = (id: string) => DASHES[id];
 export const percent = (value: number | undefined) =>
   value === undefined ? "–" : `${Math.round(value * 100)}%`;
 
+/** Safe programs are green and every kind of malware is red, as in the rest of the page. */
+export const targetColor = (target: string) => (target === "Benign" ? "var(--good)" : "var(--bad)");
+
+export const compact = (value: number) =>
+  Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+
+/** Turns "['IMAGE_SCN_CNT_CODE', 'IMAGE_SCN_MEM_READ']" into "CNT_CODE, MEM_READ". */
+export const tidy = (value: string) =>
+  value.replace(/[[\]']/g, "").replace(/IMAGE_(DLLCHARACTERISTICS|SUBSYSTEM|SCN)_/g, "") || "None";
+
 export function bytes(value: number): string {
   if (value < 1000) return `${value} B`;
   if (value < 1_000_000) return `${(value / 1000).toFixed(0)} KB`;

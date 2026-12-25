@@ -59,6 +59,15 @@ export type FileResult = {
 /** The round being collected now, while training is running. */
 export type Progress = { round: number; responded: string[]; participants: string[] };
 
+export type Feature = { name: string; label: string | null; numeric: boolean; used: boolean };
+export type Dataset = { rows: number; targets: { name: string; count: number }[]; features: Feature[] };
+/** `percentiles` holds the 10th, 25th, 50th, 75th and 90th. */
+export type TargetRange = { target: string; percentiles: number[] | null };
+export type FeatureDetail =
+  | { name: string; numeric: true; groups: TargetRange[] }
+  | { name: string; numeric: false; values: string[]; groups: { target: string; shares: number[] }[] };
+export type RowPage = { total: number; size: number; rows: { number: number; target: string; values: string[] }[] };
+
 export type Snapshot = {
   machines: Machine[];
   run: Run | null;
@@ -90,6 +99,11 @@ export async function getSnapshot(): Promise<Snapshot> {
   ]);
   return { machines, run: latest.run, progress: latest.progress, alerts };
 }
+
+export const getDataset = () => request<Dataset>("/dataset");
+export const getFeature = (name: string) => request<FeatureDetail>(`/dataset/features/${encodeURIComponent(name)}`);
+export const getRows = (target: string | null, page: number) =>
+  request<RowPage>(`/dataset/rows?${new URLSearchParams({ page: String(page), ...(target && { target }) })}`);
 
 export const startTraining = () => request("/runs", "POST", {});
 export const simulateAttack = (id: string, attack: string) =>

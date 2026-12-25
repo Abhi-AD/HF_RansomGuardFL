@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     database_path: Path = Path("ransomguard.db")
     data_dir: Path = Path("data")
     dataset_path: Path = Path("ML/Dataset/ransom.csv")
+    results_dir: Path = Path("ML/results")
 
     alert_threshold: float = Field(default=0.8, gt=0, lt=1)
     min_clients: int = Field(default=2, ge=2)
@@ -36,6 +37,10 @@ class Settings(BaseSettings):
     @property
     def dataset_file(self) -> Path:
         return ROOT / self.dataset_path
+
+    @property
+    def results_folder(self) -> Path:
+        return ROOT / self.results_dir
 
     @property
     def server_url(self) -> str:

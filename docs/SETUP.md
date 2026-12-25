@@ -19,9 +19,10 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 
 ## Demo
 1. Select **Start training**. 25 rounds take about 30 seconds.
-2. Under **Is learning together better than learning alone?**, compare the lines, then switch to the activity monitor.
-3. Under **Check a file it has never seen**, try a ransomware file and a safe one, then **Check 10 mixed files**.
-4. Under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds.
+2. Under **What the training data looks like**, pick a feature and compare its values between the targets.
+3. Under **Is learning together better than learning alone?**, compare the lines, then switch to the activity monitor.
+4. Under **Check a file it has never seen**, try a ransomware file and a safe one, then **Check 10 mixed files**.
+5. Under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds.
 
 ## The two models
 | Model | Judges | Trained on |
@@ -31,7 +32,7 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 
 Both are trained in the same rounds. The dataset is split by file hash, so no file is in both training and testing. Each machine gets safe files and one kind of attack. Sandbox verdict columns such as `processes_malicious` are never used, because they nearly give the answer away (`shared/filefeatures.py`).
 
-The notebooks in `ML/` are research only. The app reads the CSV and does not load `ML/models/*.pkl`.
+The notebooks in `ML/` are research only. The app trains on `ML/Dataset/ransom.csv` and does not load `ML/models/*.pkl`. The dashboard also shows `ML/results/features.csv` and `target.csv`, which `02_preprocessing.ipynb` prepares from that dataset.
 
 ## Database
 The tables are defined in `api/db.py` and created on first start.

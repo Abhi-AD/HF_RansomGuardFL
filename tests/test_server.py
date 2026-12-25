@@ -145,3 +145,28 @@ def test_an_old_database_is_kept_as_a_backup(settings):
     db.close()
     Database(settings.database_file).initialize()
     assert settings.database_file.with_name("test.db.v1.bak").is_file()
+
+
+def test_training_data_shows_features_with_their_targets(server, settings):
+    folder = settings.results_folder
+    assert server.get("/api/dataset").status_code == 404  # nothing prepared yet
+    folder.mkdir()
+    (folder / "features.csv").write_text("apis,PEType\n1,PE32\n3,PE32\n10,PE32+\n", encoding="utf-8")
+    (folder / "target.csv").write_text("Category\nBenign\nBenign\nRansomware\n", encoding="utf-8")
+
+    summary = server.get("/api/dataset").json()
+    assert summary["rows"] == 3
+    assert summary["targets"] == [{"name": "Benign", "count": 2}, {"name": "Ransomware", "count": 1}]
+    assert [(f["name"], f["numeric"]) for f in summary["features"]] == [("apis", True), ("PEType", False)]
+
+    numeric = server.get("/api/dataset/features/apis").json()
+    assert [g["percentiles"][2] for g in numeric["groups"]] == [2, 10]
+    text = server.get("/api/dataset/features/PEType").json()
+    assert text["values"] == ["PE32", "PE32+"] and text["groups"][1]["shares"] == [0, 1]
+    assert server.get("/api/dataset/features/nothing").status_code == 404
+
+    page = server.get("/api/dataset/rows", params={"target": "Ransomware"}).json()
+    assert page["total"] == 1
+    assert page["rows"] == [{"number": 3, "target": "Ransomware", "values": ["10", "PE32+"]}]
+    assert server.get("/api/dataset/rows", params={"page": 9}).json()["rows"] == []
+    assert server.get("/api/dataset/rows", params={"target": "nothing"}).status_code == 404

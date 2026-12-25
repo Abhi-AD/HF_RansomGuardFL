@@ -29,7 +29,8 @@ def settings(tmp_path):
     write_dataset(tmp_path / "files.csv")
     assert ROOT not in tmp_path.parents
     return Settings(_env_file=None, client_token=TOKEN, database_path=tmp_path / "test.db",
-                    data_dir=tmp_path / "data", dataset_path=tmp_path / "files.csv")
+                    data_dir=tmp_path / "data", dataset_path=tmp_path / "files.csv",
+                    results_dir=tmp_path / "results")
 
 
 @pytest.fixture

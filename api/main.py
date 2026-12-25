@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.db import Database
-from api.routes import alerts, clients, federated, files, rounds
+from api.routes import alerts, clients, dataset, federated, files, rounds
 from client.features import load_dataset
 from coordinator.server import Coordinator, CoordinatorError, UnknownClient
 from shared.config import ROOT, Settings, get_settings
@@ -46,7 +46,7 @@ def create_app(settings: Settings) -> FastAPI:
         status = 404 if isinstance(error, UnknownClient) else 409
         return JSONResponse({"detail": str(error)}, status)
 
-    for module in (federated, clients, rounds, alerts, files):
+    for module in (federated, clients, rounds, alerts, files, dataset):
         app.include_router(module.router)
     if DASHBOARD.is_dir():
         app.mount("/", StaticFiles(directory=DASHBOARD, html=True), name="dashboard")

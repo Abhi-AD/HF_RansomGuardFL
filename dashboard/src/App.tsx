@@ -5,6 +5,7 @@ import { Guard } from "./components/Guard";
 import { Learning } from "./components/Learning";
 import { Monitor } from "./components/Monitor";
 import { Network } from "./components/Network";
+import { TrainingData } from "./components/TrainingData";
 import { percent } from "./format";
 import { useSnapshot } from "./useSnapshot";
 
@@ -61,6 +62,7 @@ export function App() {
             RansomGuard FL
           </p>
           <nav aria-label="Sections">
+            <a href="#data">Data</a>
             <a href="#learning">Learning</a>
             <a href="#check">Check a file</a>
             <a href="#monitor">Live monitor</a>
@@ -112,6 +114,7 @@ export function App() {
             )}
           </div>
         </div>
+        <TrainingData connected={connected} />
         <Learning run={run} learners={machines.map((m) => m.id)} />
         <FileCheck ready={ready} act={act} />
         <Monitor machines={machines} history={history} alerts={snapshot?.alerts ?? []} ready={ready} act={act} />
