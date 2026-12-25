@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { simulateAttack, type Alert, type Machine } from "../api";
 import { RiskChart } from "../charts/RiskChart";
-import { computerName, learnerColor } from "../format";
+import { computerName } from "../format";
 import type { RiskHistory } from "../useSnapshot";
 import { Alerts } from "./Alerts";
 import { Choice } from "./Choice";
@@ -26,8 +26,8 @@ export function Monitor({ machines, history, alerts, ready, act }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
 
   return (
-    <section aria-labelledby="monitor">
-      <h2 id="monitor">Watch the computers live</h2>
+    <section id="monitor" aria-labelledby="monitor-title">
+      <h2 id="monitor-title">Watch the computers <mark>live</mark></h2>
       <p className="lede">
         Each computer scores its own activity. Two high scores in a row raise an alert.
         The activity is made up, and no files are touched.
@@ -43,14 +43,14 @@ export function Monitor({ machines, history, alerts, ready, act }: Props) {
           const state = !online ? "Offline" : risk === null ? "Not protected yet"
             : suspicious ? "Attack-like activity" : "Normal";
           return (
-            <li key={id}>
+            <li key={id} className={online && suspicious ? "card alarm" : "card"}>
               <div className="monitor-head">
-                <h3><i className="key" style={{ color: learnerColor(id) }} />{computerName(id)}</h3>
+                <h3>{computerName(id)}</h3>
                 <p className={`state ${risk === null ? "off" : suspicious ? "bad" : "good"}`}>
                   {risk !== null && <StatusIcon bad={suspicious} />}{state}
                 </p>
               </div>
-              <RiskChart points={history[id] ?? []} name={computerName(id)} color={learnerColor(id)} />
+              <RiskChart points={history[id] ?? []} name={computerName(id)} />
               <button aria-label={`Simulate an attack on the ${computerName(id)}`}
                 disabled={!ready || !online || busy === id} onClick={async () => {
                   setBusy(id);

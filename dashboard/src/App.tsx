@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { startTraining, type Run } from "./api";
 import { FileCheck } from "./components/FileCheck";
+import { Guard } from "./components/Guard";
 import { Learning } from "./components/Learning";
 import { Monitor } from "./components/Monitor";
 import { Network } from "./components/Network";
 import { percent } from "./format";
 import { useSnapshot } from "./useSnapshot";
 
-const PITCH = {
-  title: "Computers learn to spot ransomware together",
+const PITCH: { title: ReactNode; text: string } = {
+  title: <>Computers learn to spot ransomware <mark>together</mark></>,
   text: "Each one keeps its own data and shares only what its model learned.",
 };
 
@@ -21,7 +22,7 @@ function headline(run: Run | null): typeof PITCH {
   const best = percent(Math.max(...alone));
   if (last.federated.files.recall <= Math.max(...alone) || together === best) return PITCH;
   return {
-    title: `Learning together catches ${together} of malware`,
+    title: <>Learning together catches <mark>{together} of malware</mark></>,
     text: `The best computer learning alone catches ${best}. Each one keeps its own data and shares only what its model learned.`,
   };
 }
@@ -51,44 +52,22 @@ export function App() {
 
   return (
     <>
-      <header>
+      <header className="topbar">
         <div className="wrap">
-          <div className="topbar">
-            <p className="brand">RansomGuard FL</p>
-            <p>{!connected ? "Server not reachable"
-              : `${machines.filter((m) => m.online).length} of ${machines.length} computers online`}</p>
-          </div>
-
-          <div className="hero">
-            <div>
-              <h1>{title}</h1>
-              <p className="lede">{text}</p>
-              <div className="train">
-                <button className="primary" disabled={!connected || training || starting} onClick={async () => {
-                  setStarting(true);
-                  await act(() => startTraining());
-                  setStarting(false);
-                }}>
-                  {training ? "Training…" : ready ? "Train again" : "Start training"}
-                </button>
-                {training && (
-                  <div>
-                    <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
-                    <p>Round {Math.min(run.rounds.length + 1, run.total_rounds)} of {run.total_rounds}</p>
-                  </div>
-                )}
-                {run?.status === "failed" && <p>Training stopped. {run.message}</p>}
-              </div>
-              {last && (
-                <dl className="figures">
-                  <div><dt>of ransomware files caught</dt><dd>{percent(last.federated.files.ransomware_recall)}</dd></div>
-                  <div><dt>of safe files wrongly flagged</dt><dd>{percent(last.federated.files.false_positive_rate)}</dd></div>
-                  <div><dt>of simulated attacks spotted</dt><dd>{percent(last.federated.activity.recall)}</dd></div>
-                </dl>
-              )}
-            </div>
-            <Network machines={machines} progress={snapshot?.progress ?? null} />
-          </div>
+          <p className="brand">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 1.5 17.5 4v6c0 4.5-3 7-7.5 8.5C5.5 17 2.5 14.5 2.5 10V4z" /><path d="m6.5 9.8 2.5 2.5 4.5-4.6" strokeLinecap="round" />
+            </svg>
+            RansomGuard FL
+          </p>
+          <nav aria-label="Sections">
+            <a href="#learning">Learning</a>
+            <a href="#check">Check a file</a>
+            <a href="#monitor">Live monitor</a>
+          </nav>
+          <p className={connected ? "online" : "online down"}>
+            <i />{connected ? `${machines.filter((m) => m.online).length} of ${machines.length} online` : "Server not reachable"}
+          </p>
         </div>
       </header>
 
@@ -99,6 +78,40 @@ export function App() {
       )}
 
       <main>
+        <div>
+          <div className="intro">
+            <h1>{title}</h1>
+            <p className="lede">{text}</p>
+            <div className="train">
+              <button className="primary" disabled={!connected || training || starting} onClick={async () => {
+                setStarting(true);
+                await act(() => startTraining());
+                setStarting(false);
+              }}>
+                {training ? "Training…" : ready ? "Train again" : "Start training"}
+              </button>
+              <a className="button" href="#monitor">Watch it live</a>
+              {training && (
+                <div className="progress">
+                  <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
+                  <p>Round {Math.min(run.rounds.length + 1, run.total_rounds)} of {run.total_rounds}</p>
+                </div>
+              )}
+              {run?.status === "failed" && <p>Training stopped. {run.message}</p>}
+            </div>
+            <Guard />
+          </div>
+          <div className="preview">
+            <Network machines={machines} progress={snapshot?.progress ?? null} />
+            {last && (
+              <dl className="figures">
+                <div><dt>of ransomware files caught</dt><dd>{percent(last.federated.files.ransomware_recall)}</dd></div>
+                <div><dt>of safe files wrongly flagged</dt><dd>{percent(last.federated.files.false_positive_rate)}</dd></div>
+                <div><dt>of simulated attacks spotted</dt><dd>{percent(last.federated.activity.recall)}</dd></div>
+              </dl>
+            )}
+          </div>
+        </div>
         <Learning run={run} learners={machines.map((m) => m.id)} />
         <FileCheck ready={ready} act={act} />
         <Monitor machines={machines} history={history} alerts={snapshot?.alerts ?? []} ready={ready} act={act} />

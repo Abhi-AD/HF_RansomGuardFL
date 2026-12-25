@@ -1,5 +1,6 @@
 import { useState, type PointerEvent } from "react";
-import { learnerColor, learnerName, percent, TOGETHER } from "../format";
+import { Key } from "../components/Key";
+import { learnerColor, learnerDash, learnerName, percent, TOGETHER } from "../format";
 import { niceTop, ticks } from "./scale";
 import { useWidth } from "./useWidth";
 
@@ -69,7 +70,7 @@ export function RoundsChart({ series, totalRounds, label }: Props) {
             const value = line[at];
             return (
               <g key={id} style={{ color: learnerColor(id) }}>
-                <path className={id === TOGETHER ? "line lead" : "line"} d={path} />
+                <path className={id === TOGETHER ? "line lead" : "line"} d={path} strokeDasharray={learnerDash(id)} />
                 {value !== undefined && <circle className="dot" cx={x(at)} cy={y(value)} r={id === TOGETHER ? 6 : 4.5} />}
               </g>
             );
@@ -83,7 +84,7 @@ export function RoundsChart({ series, totalRounds, label }: Props) {
           <p>Round {shown + 1}</p>
           {series.map(({ id, values: line }) => (
             <p key={id}>
-              <i className="key" style={{ color: learnerColor(id) }} />
+              <Key id={id} />
               <strong>{percent(line[shown])}</strong> {learnerName(id)}
             </p>
           ))}

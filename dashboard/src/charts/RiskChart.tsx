@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { HISTORY_MS, type RiskPoint } from "../useSnapshot";
 import { useWidth } from "./useWidth";
 
@@ -6,8 +6,9 @@ const HEIGHT = 150;
 const EDGE = { top: 10, right: 8, bottom: 24, left: 32 };
 const ALERT_AT = 0.8; // the server's default alert threshold
 
-/** One computer's risk score over the last 90 seconds. */
-export function RiskChart({ points, name, color }: { points: RiskPoint[]; name: string; color: string }) {
+/** One computer's risk score over the last 90 seconds, red where it passes the alert line. */
+export function RiskChart({ points, name }: { points: RiskPoint[]; name: string }) {
+  const clip = useId();
   const [ref, width] = useWidth();
   const [pointer, setPointer] = useState<number | null>(null);
 
@@ -24,9 +25,14 @@ export function RiskChart({ points, name, color }: { points: RiskPoint[]; name: 
   const shown = pointer === null || !last ? null
     : points.reduce((best, p) => (distance(p) < distance(best) ? p : best), last);
   const marked = shown ?? last;
+  const limit = y(ALERT_AT);
+  const parts = [
+    { id: `${clip}-high`, color: "var(--bad)", top: 0, height: limit },
+    { id: `${clip}-low`, color: "var(--good)", top: limit, height: HEIGHT - limit },
+  ];
 
   return (
-    <div className="plot" ref={ref} style={{ height: HEIGHT, color }}>
+    <div className="plot" ref={ref} style={{ height: HEIGHT }}>
       {width > 0 && (
         <svg width={width} height={HEIGHT} role="img"
           aria-label={`${name}: risk over the last 90 seconds, now ${last ? Math.round(last.risk * 100) : "unknown"} out of 100. Alerts start at 80.`}
@@ -42,9 +48,15 @@ export function RiskChart({ points, name, color }: { points: RiskPoint[]; name: 
           <text className="tick" x={EDGE.left + 4} y={y(ALERT_AT) + 16}>Alert at 80</text>
           <text className="tick" x={EDGE.left} y={HEIGHT - 5}>90 s ago</text>
           <text className="tick" x={width - EDGE.right} y={HEIGHT - 5} textAnchor="end">Now</text>
-          {first && <path className="area" d={`${line}L${x(now)} ${y(0)}L${x(first.time)} ${y(0)}Z`} />}
-          {first && <path className="line" d={line} />}
-          {marked && <circle className="dot" cx={x(marked.time)} cy={y(marked.risk)} r="4.5" />}
+          {first && parts.map((part) => (
+            <g key={part.id} clipPath={`url(#${part.id})`} style={{ color: part.color }}>
+              <clipPath id={part.id}><rect width={width} y={part.top} height={part.height} /></clipPath>
+              <path className="area" d={`${line}L${x(now)} ${y(0)}L${x(first.time)} ${y(0)}Z`} />
+              <path className="line" d={line} />
+            </g>
+          ))}
+          {marked && <circle className="dot" style={{ color: marked.risk >= ALERT_AT ? "var(--bad)" : "var(--good)" }}
+            cx={x(marked.time)} cy={y(marked.risk)} r="4.5" />}
         </svg>
       )}
       {shown && (

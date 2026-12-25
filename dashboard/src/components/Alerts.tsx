@@ -6,7 +6,7 @@ type Props = { alerts: Alert[]; act: (action: () => Promise<unknown>) => Promise
 export function Alerts({ alerts, act }: Props) {
   if (alerts.length === 0) return null;
   return (
-    <div className="alerts">
+    <div className="card alerts">
       <h3>Latest alerts</h3>
       <ul aria-live="polite">
         {alerts.slice(0, 5).map((alert) => (

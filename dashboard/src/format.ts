@@ -7,11 +7,13 @@ const COMPUTERS: Record<string, { name: string; seen: string }> = {
 export const computerName = (id: string) => COMPUTERS[id]?.name ?? id;
 export const hasSeen = (id: string) => COMPUTERS[id]?.seen ?? "its own examples";
 
-/** Each computer keeps one colour in every chart, and so does the shared model. */
+/** The shared model is the one green line. Computers alone are greys with their own line pattern. */
 export const TOGETHER = "together";
 export const learnerName = (id: string) => (id === TOGETHER ? "All together" : computerName(id));
 export const learnerColor = (id: string) =>
   id === TOGETHER || id in COMPUTERS ? `var(--${id})` : "var(--quiet)";
+const DASHES: Record<string, string> = { client_1: "7 5", client_2: "1 5", client_3: "10 4 1 4" };
+export const learnerDash = (id: string) => DASHES[id];
 
 export const percent = (value: number | undefined) =>
   value === undefined ? "–" : `${Math.round(value * 100)}%`;

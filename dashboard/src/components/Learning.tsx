@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { ByModel, Metrics, Round, Run } from "../api";
 import { RoundsChart, type Series } from "../charts/RoundsChart";
 import { TradeoffChart } from "../charts/TradeoffChart";
-import { learnerColor, learnerName, percent, TOGETHER } from "../format";
+import { learnerName, percent, TOGETHER } from "../format";
 import { Choice } from "./Choice";
+import { Key } from "./Key";
 
 type Model = keyof ByModel;
 type Measure = "recall" | "ransomware_recall" | "false_positive_rate";
@@ -42,8 +43,8 @@ export function Learning({ run, learners }: { run: Run | null; learners: string[
   });
 
   return (
-    <section aria-labelledby="learning">
-      <h2 id="learning">Is learning together better than learning alone?</h2>
+    <section id="learning" aria-labelledby="learning-title">
+      <h2 id="learning-title">Is learning <mark>together</mark> better than learning alone?</h2>
       <p className="lede">
         Every line is tested on the same examples, none of them used for training.
         {model === "activity" && " The activity data is simulated."}
@@ -54,21 +55,20 @@ export function Learning({ run, learners }: { run: Run | null; learners: string[
         <Choice name="measure" legend="Measure" options={measures} value={measure} onChange={setMeasure} />
       </div>
 
-      <ul className="legend">
-        {ids.map((id) => (
-          <li key={id}><i className="key" style={{ color: learnerColor(id) }} />{id === TOGETHER ? learnerName(id) : `${learnerName(id)} alone`}</li>
-        ))}
-      </ul>
-
       <div className="charts">
-        <figure>
+        <figure className="card">
           <figcaption>
             <h3>{label}, round by round</h3>
             <p>{measure === "false_positive_rate" ? "Lower is better" : "Higher is better"}</p>
+            <ul className="legend">
+              {ids.map((id) => (
+                <li key={id}><Key id={id} />{id === TOGETHER ? learnerName(id) : `${learnerName(id)} alone`}</li>
+              ))}
+            </ul>
           </figcaption>
           <RoundsChart series={series} totalRounds={run?.total_rounds ?? 25} label={label} />
         </figure>
-        <figure>
+        <figure className="card">
           <figcaption>
             <h3>{caughtLabel} against false alarms</h3>
             <p>Top left is best: more caught, fewer mistakes</p>
@@ -81,7 +81,7 @@ export function Learning({ run, learners }: { run: Run | null; learners: string[
         <details>
           <summary>Show the numbers</summary>
           <div className="tables">
-            <div className="table-scroll">
+            <div className="card table-scroll">
               <table>
                 <caption>After round {last.number}</caption>
                 <thead>
@@ -100,7 +100,7 @@ export function Learning({ run, learners }: { run: Run | null; learners: string[
                 </tbody>
               </table>
             </div>
-            <div className="table-scroll tall" tabIndex={0} role="group" aria-label={`${label} for each round`}>
+            <div className="card table-scroll tall" tabIndex={0} role="group" aria-label={`${label} for each round`}>
               <table>
                 <caption>{label}, every round</caption>
                 <thead>

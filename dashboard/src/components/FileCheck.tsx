@@ -31,13 +31,13 @@ export function FileCheck({ ready, act }: Props) {
   const right = results.filter((result) => result.correct).length;
 
   return (
-    <section className="tinted" aria-labelledby="check">
-      <h2 id="check">Check a file it has never seen</h2>
+    <section id="check" aria-labelledby="check-title">
+      <h2 id="check-title">Check a file it has <mark>never seen</mark></h2>
       <p className="lede">
         These are recorded details of real programs, so nothing is run on your computer.
       </p>
 
-      <div className="controls">
+      <div className="controls tight">
         {CHOICES.map(([kind, label]) => (
           <button key={kind} disabled={!ready || busy} onClick={() => check([kind])}>{label}</button>
         ))}
@@ -47,9 +47,9 @@ export function FileCheck({ ready, act }: Props) {
 
       <div className="charts even">
         <div aria-live="polite">{latest ? <Verdict result={latest} /> : (
-          <p className="placeholder">Pick a file. The verdict and the reasons for it appear here.</p>
+          <p className="card placeholder">Pick a file. The verdict and the reasons for it appear here.</p>
         )}</div>
-        <figure>
+        <figure className="card">
           <figcaption>
             <h3>{results.length === 0 ? "Files checked so far"
               : `The model was right on ${right} of ${results.length} ${results.length === 1 ? "file" : "files"}`}</h3>
@@ -68,7 +68,7 @@ export function FileCheck({ ready, act }: Props) {
 function Verdict({ result }: { result: FileResult }) {
   const { dangerous, reasons, correct } = result;
   return (
-    <div className={`verdict ${dangerous ? "bad" : "good"}`}>
+    <div className={`card verdict ${dangerous ? "bad" : "good"}`}>
       <p className="verdict-title">
         <StatusIcon bad={dangerous} />{dangerous ? "Looks dangerous" : "Looks safe"}
       </p>
