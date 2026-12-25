@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ByModel, Metrics, Round, Run } from "../api";
 import { RoundsChart, type Series } from "../charts/RoundsChart";
 import { TradeoffChart } from "../charts/TradeoffChart";
-import { learnerName, percent, TOGETHER } from "../format";
+import { computerName, learnerName, percent, TOGETHER } from "../format";
 import { Choice } from "./Choice";
 import { Key } from "./Key";
 
@@ -42,6 +42,9 @@ export function Learning({ run, learners }: { run: Run | null; learners: string[
     return result && value !== undefined ? [{ id, caught: value, flagged: result.false_positive_rate }] : [];
   });
 
+  const refused = rounds.filter((r) => Object.keys(r.rejected).length > 0);
+  const latest = refused.at(-1);
+
   return (
     <section id="learning" aria-labelledby="learning-title">
       <h2 id="learning-title">Is learning <mark>together</mark> better than learning alone?</h2>
@@ -49,6 +52,20 @@ export function Learning({ run, learners }: { run: Run | null; learners: string[
         Every line is tested on the same examples, none of them used for training.
         {model === "activity" && " The activity data is simulated."}
       </p>
+
+      {last && (
+        <div className={`card guardrail${latest ? " alarm" : ""}`} role="status">
+          <h3>Protection against bad updates</h3>
+          {latest ? (
+            <>
+              <p>Updates were refused in {refused.length} of {rounds.length} rounds. In round {latest.number}:</p>
+              <ul>
+                {Object.entries(latest.rejected).map(([id, why]) => <li key={id}><strong>{computerName(id)}</strong>: {why}</li>)}
+              </ul>
+            </>
+          ) : <p className="quiet">Every update so far passed the server's checks.</p>}
+        </div>
+      )}
 
       <div className="controls">
         <Choice name="model" legend="Model" options={MODELS} value={model} onChange={setModel} />

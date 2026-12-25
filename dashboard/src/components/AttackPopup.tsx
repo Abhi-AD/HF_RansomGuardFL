@@ -51,7 +51,10 @@ export function AttackPopup({ alerts, act }: Props) {
           </p>
           <div className="popup-actions">
             <button className="solid" onClick={() => act(() => reviewAlert(alert.id))}>Mark as seen</button>
-            <a className="button" href="#alerts" onClick={close}>See all alerts</a>
+            <a className="button" href="#/alerts" onClick={() => {
+              close();
+              document.getElementById("alerts")?.scrollIntoView(); // when already on that page
+            }}>See all alerts</a>
           </div>
         </div>
       )}

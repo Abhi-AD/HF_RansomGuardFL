@@ -5,7 +5,8 @@ import pytest
 
 from client.detect import Detector
 from client.features import extract
-from coordinator.strategy import RejectedUpdate, federated_average, validate_update
+from coordinator.strategy import (RejectedUpdate, capped_counts, checked_average,
+                                  federated_average, validate_update)
 from shared.dataset import FAMILIES, _split, client_files, held_out_rows
 from shared.filefeatures import INPUTS, NUMERIC
 from shared.model import RansomwareModel, to_json
@@ -84,11 +85,26 @@ def test_the_file_scanner_never_sees_sandbox_verdicts():
 def test_test_files_are_never_used_for_training(settings):
     path = settings.dataset_file
     held_out = {row["md5"] for row in held_out_rows(path)}
-    train, _ = _split(path)
-    assert held_out and held_out.isdisjoint(row["md5"] for row in train)
+    train, check, _ = _split(path)
+    assert held_out and held_out.isdisjoint(row["md5"] for row in train + check)
+    assert check and {r["md5"] for r in check}.isdisjoint(r["md5"] for r in train)
 
 
 def test_each_machine_learns_one_kind_of_attack(settings):
     for client_id in FAMILIES:
         x, y = client_files(settings.dataset_file, client_id)
         assert x.shape[1] == INPUTS and 0 < y.mean() < 1
+
+
+def test_a_client_cannot_claim_more_weight_than_the_others():
+    assert capped_counts({"a": 3000, "b": 4000, "liar": 1_000_000}) == {"a": 3000, "b": 4000, "liar": 4000}
+
+
+def test_an_update_that_spoils_the_result_is_left_out():
+    honest, poisoned = [np.array([1.0])], [np.array([-9.0])]
+    score = lambda weights: float(weights[0][0] > 0)  # good while the value stays positive
+    updates = {"a": (honest, 10), "b": (honest, 10), "bad": (poisoned, 10)}
+    combined, left_out = checked_average(updates, score, max_drop=0.1, min_clients=2)
+    assert left_out == ["bad"] and combined[0][0] == 1.0
+    combined, left_out = checked_average(updates, score, max_drop=0.1, min_clients=3)
+    assert combined is None and left_out == ["bad"]

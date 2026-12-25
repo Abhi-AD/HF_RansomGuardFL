@@ -37,6 +37,11 @@ def test_windows(seed: int = 7) -> list[Window]:
     return [_window(p, ATTACKS, rng) for p in PROFILES for _ in range(TEST_WINDOWS_PER_PROFILE)]
 
 
+def check_windows() -> list[Window]:
+    """Like the test set but drawn separately, for the server to check updates with."""
+    return test_windows(seed=11)
+
+
 def _window(profile: str, attacks: tuple[str, ...], rng: Random) -> Window:
     if rng.random() < ATTACK_SHARE:
         return 1, attack_window(rng.choice(attacks), profile, rng)

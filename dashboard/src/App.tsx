@@ -6,8 +6,10 @@ import { Guard } from "./components/Guard";
 import { Learning } from "./components/Learning";
 import { Monitor } from "./components/Monitor";
 import { Network } from "./components/Network";
+import { Overview } from "./components/Overview";
 import { TrainingData } from "./components/TrainingData";
 import { percent } from "./format";
+import { PAGES, useRoute } from "./useRoute";
 import { useSnapshot } from "./useSnapshot";
 
 const PITCH: { title: ReactNode; text: string } = {
@@ -33,6 +35,7 @@ export function App() {
   const { snapshot, history, connected, refresh } = useSnapshot();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const page = useRoute();
 
   const act = async (action: () => Promise<unknown>) => {
     setError(null);
@@ -62,11 +65,10 @@ export function App() {
             </svg>
             RansomGuard FL
           </p>
-          <nav aria-label="Sections">
-            <a href="#data">Data</a>
-            <a href="#learning">Learning</a>
-            <a href="#check">Check a file</a>
-            <a href="#monitor">Live monitor</a>
+          <nav aria-label="Pages">
+            {PAGES.map(([id, name]) => (
+              <a key={id} href={`#/${id}`} aria-current={page === id ? "page" : undefined}>{name}</a>
+            ))}
           </nav>
           <p className={connected ? "online" : "online down"}>
             <i />{connected ? `${machines.filter((m) => m.online).length} of ${machines.length} online` : "Server not reachable"}
@@ -80,7 +82,8 @@ export function App() {
         </p>
       )}
 
-      <main>
+      <main className={page ? "page" : undefined}>
+        {page === "" && <>
         <div>
           <div className="intro">
             <h1>{title}</h1>
@@ -93,7 +96,7 @@ export function App() {
               }}>
                 {training ? "Training…" : ready ? "Train again" : "Start training"}
               </button>
-              <a className="button" href="#monitor">Watch it live</a>
+              <a className="button" href="#/overview">See the overview</a>
               {training && (
                 <div className="progress">
                   <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
@@ -115,10 +118,19 @@ export function App() {
             )}
           </div>
         </div>
-        <TrainingData connected={connected} />
-        <Learning run={run} learners={machines.map((m) => m.id)} />
-        <FileCheck ready={ready} act={act} />
-        <Monitor machines={machines} history={history} alerts={snapshot?.alerts ?? []} ready={ready} act={act} />
+        <ul className="pages">
+          {PAGES.slice(1).map(([id, name, about]) => (
+            <li key={id}><a className="card" href={`#/${id}`}><strong>{name}</strong>{about}</a></li>
+          ))}
+        </ul>
+        </>}
+        {page === "overview" && <Overview machines={machines} alerts={snapshot?.alerts ?? []} ready={ready} />}
+        {page === "data" && <TrainingData connected={connected} />}
+        {page === "learning" && <Learning run={run} learners={machines.map((m) => m.id)} />}
+        {page === "check" && <FileCheck machines={machines} ready={ready} act={act} />}
+        {page === "monitor" && (
+          <Monitor machines={machines} history={history} alerts={snapshot?.alerts ?? []} ready={ready} act={act} />
+        )}
       </main>
       {snapshot && <AttackPopup alerts={snapshot.alerts} act={act} />}
       <footer>A demonstration. It does not yet protect real computers.</footer>

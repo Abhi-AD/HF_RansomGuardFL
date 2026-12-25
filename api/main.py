@@ -5,6 +5,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import numpy as np
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -13,10 +14,12 @@ from fastapi.staticfiles import StaticFiles
 
 from api.db import Database
 from api.routes import alerts, clients, dataset, federated, files, rounds
-from client.features import load_dataset
+from client.features import extract, load_dataset
 from coordinator.server import Coordinator, CoordinatorError, UnknownClient
 from shared.config import ROOT, Settings, get_settings
-from shared.dataset import held_out_files, held_out_rows
+from shared.dataset import check_files, held_out_files, held_out_rows
+from shared.schema import scale
+from simulator.generate import check_windows
 
 DASHBOARD = ROOT / "dashboard" / "dist"
 
@@ -30,10 +33,16 @@ def create_app(settings: Settings) -> FastAPI:
             "activity": load_dataset(settings.data_root / "test" / "events.csv"),
             "files": held_out_files(settings.dataset_file),
         }
+        windows = check_windows()
+        check_data = {
+            "activity": (scale(np.array([extract(events) for _, events in windows])),
+                         np.array([label for label, _ in windows])),
+            "files": check_files(settings.dataset_file),
+        }
         app.state.scanner = files.Scanner(held_out_rows(settings.dataset_file))
         app.state.settings = settings
         app.state.database = database
-        app.state.coordinator = Coordinator(database, test_data, settings)
+        app.state.coordinator = Coordinator(database, test_data, check_data, settings)
         yield
 
     app = FastAPI(title="RansomGuard FL", lifespan=lifespan)

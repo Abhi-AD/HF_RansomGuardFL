@@ -170,3 +170,59 @@ def test_training_data_shows_features_with_their_targets(server, settings):
     assert page["rows"] == [{"number": 3, "target": "Ransomware", "values": ["10", "PE32+"]}]
     assert server.get("/api/dataset/rows", params={"page": 9}).json()["rows"] == []
     assert server.get("/api/dataset/rows", params={"target": "nothing"}).status_code == 404
+
+
+def test_alert_summary_counts_by_computer_and_sign(server, clients, signed_in):
+    empty = server.get("/api/alerts/summary").json()
+    assert empty["total"] == 0 and empty["open"] == 0 and len(empty["buckets"]) == 15
+    for simulated in (True, False):
+        signed_in.post("alerts", json={"client_id": "client_2", "risk": 0.9, "simulated": simulated,
+                                       "reasons": [{"feature": "files_renamed", "value": 40}]})
+    summary = server.get("/api/alerts/summary", params={"period": "1h"}).json()
+    assert summary["total"] == 2 and summary["open"] == 2 and summary["false_alarms"] == 1
+    assert summary["by_client"] == {"client_2": 2}
+    assert summary["signs"] == [{"feature": "files_renamed", "count": 2}]
+    assert sum(bucket["counts"].get("client_2", 0) for bucket in summary["buckets"]) == 2
+    assert server.get("/api/alerts/summary", params={"period": "1y"}).status_code == 422
+
+
+@pytest.mark.parametrize("shift", [-50.0, -9.0])
+def test_a_poisoned_update_does_not_get_into_the_model(server, clients, signed_in, monkeypatch, shift):
+    """A dishonest client pushes the file scanner towards calling every file safe."""
+    honest_post = signed_in.post
+
+    def poison(path, json):
+        if path == "updates" and json["client_id"] == "client_2":
+            json["weights"]["files"][3][0] += shift
+            json["examples"]["files"] = 1_000_000
+        return honest_post(path, json=json)
+
+    monkeypatch.setattr(signed_in, "post", poison)
+    server.post("/api/runs", json={"rounds": 6, "epochs": 3})
+    for _ in range(7):
+        for client in clients:
+            client.step()
+
+    run = server.get("/api/runs/latest").json()["run"]
+    assert run["status"] == "completed"
+    assert all("client_2" in r["rejected"] for r in run["rounds"])
+    assert run["rounds"][-1]["federated"]["files"]["recall"] > 0.5
+
+
+def test_an_uploaded_sample_gets_a_report(server, clients):
+    sample = server.get("/api/files/sample/ransomware")
+    assert "attachment" in sample.headers["content-disposition"]
+    header = sample.text.splitlines()[0]
+    assert "Category" not in header and "malicious" not in header  # no answers inside
+    assert server.post("/api/files/report", json={"csv": sample.text}).status_code == 409
+
+    server.post("/api/runs", json={"rounds": 3, "epochs": 1})
+    for _ in range(4):
+        for client in clients:
+            client.step()
+    report = server.post("/api/files/report", json={"csv": sample.text}).json()
+    assert report["actual"] == "Ransomware" and 0 <= report["risk"] <= 1
+    assert len(report["behaviour"]) == 11
+
+    for bad in ("", "hello", "md5,sha1\nabc,def\n"):
+        assert server.post("/api/files/report", json={"csv": bad}).status_code == 422

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { checkFile, type FileKind, type FileResult } from "../api";
+import { checkFile, type FileKind, type FileResult, type Machine } from "../api";
 import { isSafe, VerdictChart } from "../charts/VerdictChart";
+import { FileReport } from "./FileReport";
 
 const CHOICES: [FileKind, string][] = [
   ["ransomware", "Ransomware file"],
@@ -10,9 +11,9 @@ const CHOICES: [FileKind, string][] = [
 const BATCH: FileKind[] = ["safe", "ransomware", "safe", "other", "safe", "ransomware", "safe", "other", "safe", "ransomware"];
 const KEEP = 60;
 
-type Props = { ready: boolean; act: (action: () => Promise<unknown>) => Promise<void> };
+type Props = { machines: Machine[]; ready: boolean; act: (action: () => Promise<unknown>) => Promise<void> };
 
-export function FileCheck({ ready, act }: Props) {
+export function FileCheck({ machines, ready, act }: Props) {
   const [results, setResults] = useState<FileResult[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -37,13 +38,15 @@ export function FileCheck({ ready, act }: Props) {
         These are recorded details of real programs, so nothing is run on your computer.
       </p>
 
+      <FileReport machines={machines} ready={ready} act={act} />
+
+      <h3 className="quick">Or check one straight away</h3>
       <div className="controls tight">
         {CHOICES.map(([kind, label]) => (
           <button key={kind} disabled={!ready || busy} onClick={() => check([kind])}>{label}</button>
         ))}
         <button disabled={!ready || busy} onClick={() => check(BATCH)}>Check 10 mixed files</button>
       </div>
-      {!ready && <p className="quiet">Train the shared model first.</p>}
 
       <div className="charts even">
         <div aria-live="polite">{latest ? <Verdict result={latest} /> : (

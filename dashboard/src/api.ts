@@ -68,6 +68,16 @@ export type FeatureDetail =
   | { name: string; numeric: false; values: string[]; groups: { target: string; shares: number[] }[] };
 export type RowPage = { total: number; size: number; rows: { number: number; target: string; values: string[] }[] };
 
+export type Period = "15m" | "1h" | "24h";
+export type AlertSummary = {
+  total: number;
+  false_alarms: number;
+  open: number;
+  by_client: Record<string, number>;
+  signs: { feature: string; count: number }[];
+  buckets: { start: string; counts: Record<string, number> }[];
+};
+
 export type Snapshot = {
   machines: Machine[];
   run: Run | null;
@@ -109,4 +119,18 @@ export const startTraining = () => request("/runs", "POST", {});
 export const simulateAttack = (id: string, attack: string) =>
   request(`/clients/${id}/simulate`, "POST", { attack });
 export const reviewAlert = (id: number) => request(`/alerts/${id}`, "PATCH", { reviewed: true });
+export const getAlertSummary = (period: Period) => request<AlertSummary>(`/alerts/summary?period=${period}`);
+export type FileReportData = {
+  md5: string;
+  sha1: string;
+  type: string;
+  dangerous: boolean;
+  risk: number;
+  actual: string | null;
+  reasons: { label: string; value: number; typical: number }[];
+  behaviour: { label: string; value: number; typical: number }[];
+};
+
+export const sampleUrl = (kind: FileKind) => `/api/files/sample/${kind}`;
+export const uploadReport = (csv: string) => request<FileReportData>("/files/report", "POST", { csv });
 export const checkFile = (kind: FileKind) => request<FileResult>("/files/check", "POST", { kind });

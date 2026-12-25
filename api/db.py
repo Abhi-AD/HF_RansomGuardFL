@@ -154,6 +154,11 @@ class Database:
                  json.dumps(baseline) if baseline else None, rejected),
             )
 
+    def reject_update(self, run_id: int, round_number: int, client_id: str, reason: str) -> None:
+        with self._connect() as db:
+            db.execute("UPDATE updates SET rejected = ? WHERE run_id = ? AND round = ? AND client_id = ?",
+                       (reason, run_id, round_number, client_id))
+
     def save_round(self, run_id: int, number: int, metrics: dict, weights: dict) -> None:
         with self._connect() as db:
             db.execute(
@@ -210,6 +215,16 @@ class Database:
              "simulated": bool(row["simulated"]), "reviewed": bool(row["reviewed"])}
             for row in rows
         ]
+
+    def alerts_since(self, start: str) -> list[dict]:
+        """Every alert from `start` on, an ISO time like the ones stored."""
+        with self._connect() as db:
+            rows = db.execute("SELECT * FROM alerts WHERE created_at >= ?", (start,)).fetchall()
+        return [{**dict(row), "reasons": json.loads(row["reasons"])} for row in rows]
+
+    def open_alerts(self) -> int:
+        with self._connect() as db:
+            return db.execute("SELECT COUNT(*) FROM alerts WHERE reviewed = 0").fetchone()[0]
 
     def review_alert(self, alert_id: int) -> bool:
         with self._connect() as db:

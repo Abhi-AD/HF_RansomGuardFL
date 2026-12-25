@@ -8,12 +8,13 @@ from dataclasses import dataclass, field
 from threading import RLock
 
 from api.db import Database
-from coordinator.strategy import RejectedUpdate, federated_average, validate_update
+from coordinator.strategy import RejectedUpdate, checked_average, validate_update
 from shared.config import Settings
-from shared.metrics import evaluate
+from shared.metrics import balanced_score, evaluate
 from shared.model import KINDS, RansomwareModel, Weights, to_json
 
 Bundle = dict[str, Weights]  # one set of weights for each model
+MODEL_NAMES = {"activity": "activity monitor", "files": "file scanner"}
 
 
 class CoordinatorError(Exception):
@@ -41,14 +42,16 @@ class Run:
     round: int = 1
     deadline: float = 0
     responded: set[str] = field(default_factory=set)
-    accepted: list[tuple[Bundle, dict[str, int]]] = field(default_factory=list)
+    accepted: dict[str, tuple[Bundle, dict[str, int]]] = field(default_factory=dict)
+    best: dict[str, float] = field(default_factory=dict)  # best check score so far
 
 
 class Coordinator:
     def __init__(self, database: Database, test_data: dict[str, tuple],
-                 settings: Settings, clock=time.monotonic):
+                 check_data: dict[str, tuple], settings: Settings, clock=time.monotonic):
         self._db = database
         self._test = test_data
+        self._check = check_data
         self._settings = settings
         self._clock = clock
         self._lock = RLock()
@@ -93,7 +96,7 @@ class Coordinator:
                 update = {kind: validate_update(weights.get(kind), run.weights[kind],
                                                 self._settings.max_update_norm, kind)
                           for kind in KINDS}
-                run.accepted.append((update, examples))
+                run.accepted[client_id] = (update, examples)
             except RejectedUpdate as error:
                 rejected = str(error)
             run.responded.add(client_id)
@@ -186,9 +189,8 @@ class Coordinator:
                                                   f"usable updates and needs {needed}")
             self._run = None
             return
-        run.weights = {kind: federated_average([(update[kind], counts[kind])
-                                                for update, counts in run.accepted])
-                       for kind in KINDS}
+        for kind in KINDS:
+            self._combine(run, kind)
         metrics = {kind: evaluate(RansomwareModel(run.weights[kind], kind=kind), *self._test[kind])
                    for kind in KINDS}
         self._db.save_round(run.id, run.round, metrics, _bundle_json(run.weights))
@@ -198,8 +200,27 @@ class Coordinator:
             self._run = None
             return
         run.round += 1
-        run.responded, run.accepted = set(), []
+        run.responded, run.accepted = set(), {}
         self._set_deadline()
+
+    def _combine(self, run: Run, kind: str) -> None:
+        """Move one model forward, unless that would make it clearly worse."""
+        def score(weights: Weights) -> float:
+            return balanced_score(evaluate(RansomwareModel(weights, kind=kind), *self._check[kind]))
+
+        limit = self._settings.max_score_drop
+        combined, left_out = checked_average(
+            {client: (update[kind], counts[kind]) for client, (update, counts) in run.accepted.items()},
+            score, limit, self._settings.min_clients)
+        for client in left_out:
+            self._db.reject_update(run.id, run.round, client,
+                                   f"made the {MODEL_NAMES[kind]} clearly worse on the server's check")
+        if combined is None:
+            return  # keep the model from the round before
+        result = score(combined)
+        if result >= run.best.get(kind, 0) - limit:
+            run.weights[kind] = combined
+            run.best[kind] = max(result, run.best.get(kind, 0))
 
 
 def _bundle_json(weights: Bundle) -> dict:

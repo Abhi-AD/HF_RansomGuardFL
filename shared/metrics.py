@@ -6,6 +6,11 @@ from shared.model import RansomwareModel
 METRICS = ("precision", "recall", "f1", "false_positive_rate")
 
 
+def balanced_score(metrics: dict[str, float]) -> float:
+    """One number from 0 to 1: attacks caught and safe cases left alone, weighted equally."""
+    return (metrics["recall"] + 1 - metrics["false_positive_rate"]) / 2
+
+
 def evaluate(model: RansomwareModel, x: np.ndarray, y: np.ndarray,
              ransomware: np.ndarray | None = None) -> dict[str, float]:
     predicted = model.risk(x) >= 0.5

@@ -3,9 +3,9 @@ import { simulateAttack, type Alert, type Machine } from "../api";
 import { RiskChart } from "../charts/RiskChart";
 import { computerName } from "../format";
 import type { RiskHistory } from "../useSnapshot";
-import { Alerts } from "./Alerts";
 import { Choice } from "./Choice";
 import { StatusIcon } from "./FileCheck";
+import { IncidentLog } from "./IncidentLog";
 
 const ATTACKS = [
   ["rename_burst", "Encrypt and rename"],
@@ -37,6 +37,7 @@ export function Monitor({ machines, history, alerts, ready, act }: Props) {
         <Choice name="attack" legend="Attack to simulate" options={ATTACKS} value={attack} onChange={setAttack} />
       </div>
 
+      {!ready && <p className="quiet">Nothing is protected yet. <a href="#/">Train the shared model</a> first.</p>}
       {machines.length === 0 && <p className="quiet">Waiting for the computers to connect.</p>}
       <ul className="monitors">
         {machines.map(({ id, online, risk, suspicious }) => {
@@ -64,7 +65,7 @@ export function Monitor({ machines, history, alerts, ready, act }: Props) {
         })}
       </ul>
 
-      <Alerts alerts={alerts} act={act} />
+      <IncidentLog alerts={alerts} act={act} />
     </section>
   );
 }

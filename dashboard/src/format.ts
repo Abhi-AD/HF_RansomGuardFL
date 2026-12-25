@@ -4,6 +4,26 @@ const COMPUTERS: Record<string, { name: string; seen: string }> = {
   client_3: { name: "File server", seen: "password stealers and other trojans" },
 };
 
+/** Example places for the demo. The system does not know where a computer really is. */
+const PLACES: Record<string, string> = {
+  client_1: "Head office",
+  client_2: "Development lab",
+  client_3: "Server room",
+};
+export const placeName = (id: string) => PLACES[id] ?? "Unknown place";
+
+/** What each warning sign means, for people who do not work with computers all day. */
+export const SIGNS: Record<string, string> = {
+  files_created: "Many new files appeared",
+  files_written: "Many files were overwritten",
+  files_renamed: "Many files were renamed",
+  files_deleted: "Many files were deleted",
+  folders_touched: "Many folders were touched",
+  entropy_increase: "Contents became scrambled",
+  high_entropy_share: "Files look encrypted",
+  suspicious_process_starts: "A document opened a command window",
+};
+
 export const computerName = (id: string) => COMPUTERS[id]?.name ?? id;
 export const hasSeen = (id: string) => COMPUTERS[id]?.seen ?? "its own examples";
 

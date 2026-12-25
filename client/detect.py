@@ -46,7 +46,7 @@ class Detector:
         variants = np.repeat(x, len(FEATURES), axis=0)
         np.fill_diagonal(variants, self._typical)
         drops = _logit(self._model.risk(x)) - _logit(self._model.risk(variants))
-        top = [i for i in np.argsort(-drops)[:3] if drops[i] > 0]
+        top = [i for i in np.argsort(-drops) if drops[i] > 0 and raw[i] > 0][:3]  # "0 new files" explains nothing
         return [{"feature": FEATURES[i], "value": round(raw[i], 2)} for i in top]
 
 

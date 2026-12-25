@@ -18,11 +18,11 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 `run.py` creates `.env`, the sample data and the dashboard if they are missing. It then starts the server and three clients, and opens http://127.0.0.1:8000. Press Ctrl+C to stop everything.
 
 ## Demo
-1. Select **Start training**. 25 rounds take about 30 seconds.
-2. Under **What the training data looks like**, pick a feature and compare its values between the targets.
-3. Under **Is learning together better than learning alone?**, compare the lines, then switch to the activity monitor.
-4. Under **Check a file it has never seen**, try a ransomware file and a safe one, then **Check 10 mixed files**.
-5. Under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds.
+1. On **Home**, select **Start training**. 25 rounds take about 30 seconds.
+2. On **Data**, under **What the training data looks like**, pick a feature and compare its values between the targets.
+3. On **Learning**, under **Is learning together better than learning alone?**, compare the lines, then switch to the activity monitor.
+4. On **Check a file**, under **Check a file it has never seen**, try a ransomware file and a safe one, then **Check 10 mixed files**. To show the report, download a ransomware sample, upload it, and use **Simulate the attack and watch**.
+5. On **Live monitor**, under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds. The incident log is on the same **Live monitor** page. Then open **Overview**: the status and the floor plan. Its locations are examples, not real ones.
 
 ## The two models
 | Model | Judges | Trained on |
@@ -65,4 +65,4 @@ To use another file, set `DATABASE_PATH` in `.env`. To start again, stop the pro
 - Each machine's training data contains one kind of attack, and the test set contains all of them. This was chosen to show when sharing helps. If every machine had seen every attack, the gain would be smaller.
 - All clients share one token, so a client that has it could pretend to be another.
 - The dashboard has no login and traffic is not encrypted. The server therefore accepts connections only from this computer. Add login and TLS before changing `HOST`.
-- Updates are checked for size and shape, but a subtle poisoned update could still pass.
+- The server refuses updates that are too large or that make its check set clearly worse (10 points or more), and no computer can claim more weight than the middle one. An attacker who makes small changes over many rounds, or two who work together, could still get through.

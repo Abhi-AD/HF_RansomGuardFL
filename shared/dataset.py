@@ -1,4 +1,4 @@
-"""Splits the labelled file dataset between the machines and a test set.
+"""Splits the labelled file dataset between the machines, a check set and a test set.
 
 One CSV stands in for data that, in real use, each organisation would hold
 itself. The split is by file hash: the dataset repeats files, and a file must
@@ -19,12 +19,13 @@ FAMILIES = {
     "client_3": ("Stealer", "Trojan"),
 }
 TEST_SHARE = 0.2
+CHECK_SHARE = 0.1  # the server uses these to check updates
 SPLIT_SEED = 7
 
 
 @lru_cache(maxsize=2)
-def _split(path: Path) -> tuple[list[dict], list[dict]]:
-    """(training rows, test rows), one row per distinct file."""
+def _split(path: Path) -> tuple[list[dict], list[dict], list[dict]]:
+    """(training rows, check rows, test rows), one row per distinct file."""
     if not path.is_file():
         raise FileNotFoundError(f"The file dataset is missing: {path}")
     with path.open(newline="", encoding="utf-8") as file:
@@ -34,7 +35,9 @@ def _split(path: Path) -> tuple[list[dict], list[dict]]:
     rows = list(unique.values())
     order = np.random.default_rng(SPLIT_SEED).permutation(len(rows))
     held_out = int(len(rows) * TEST_SHARE)
-    return [rows[i] for i in order[held_out:]], [rows[i] for i in order[:held_out]]
+    checked = held_out + int(len(rows) * CHECK_SHARE)
+    return tuple([rows[i] for i in part]
+                 for part in (order[checked:], order[held_out:checked], order[:held_out]))
 
 
 def _arrays(rows: list[dict]) -> tuple[np.ndarray, np.ndarray]:
@@ -45,7 +48,7 @@ def _arrays(rows: list[dict]) -> tuple[np.ndarray, np.ndarray]:
 
 def client_files(path: Path, client_id: str) -> tuple[np.ndarray, np.ndarray]:
     """One machine's private training files."""
-    train, _ = _split(path)
+    train = _split(path)[0]
     safe = [row for row in train if row["Category"] == "Benign"]
     share = list(FAMILIES).index(client_id)
     attacks = [row for row in train if row["Category"] in FAMILIES[client_id]]
@@ -53,7 +56,12 @@ def client_files(path: Path, client_id: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 def held_out_rows(path: Path) -> list[dict]:
-    return _split(path)[1]
+    return _split(path)[2]
+
+
+def check_files(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Files only the server uses, to check updates. Separate from the test files."""
+    return _arrays(_split(path)[1])
 
 
 def held_out_files(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

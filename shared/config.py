@@ -23,8 +23,11 @@ class Settings(BaseSettings):
     min_clients: int = Field(default=2, ge=2)
     round_timeout_seconds: float = 60
     client_offline_seconds: float = 10
-    # Largest allowed change (L2 norm) in one client update.
-    max_update_norm: float = 60
+    # Largest allowed change (L2 norm) in one client update. Honest updates stayed
+    # under 3.5 when measured, so this leaves room without letting a huge one in.
+    max_update_norm: float = 10
+    # An update, or a whole round, is refused if it costs this much on the server's check set.
+    max_score_drop: float = 0.1
 
     @property
     def database_file(self) -> Path:
