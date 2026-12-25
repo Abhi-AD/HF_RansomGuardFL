@@ -4,6 +4,7 @@ import { RiskChart } from "../charts/RiskChart";
 import { computerName } from "../format";
 import type { RiskHistory } from "../useSnapshot";
 import { Choice } from "./Choice";
+import { ComputerName } from "./ComputerName";
 import { StatusIcon } from "./FileCheck";
 import { IncidentLog } from "./IncidentLog";
 
@@ -46,7 +47,7 @@ export function Monitor({ machines, history, alerts, ready, act }: Props) {
           return (
             <li key={id} className={online && suspicious ? "card alarm" : "card"}>
               <div className="monitor-head">
-                <h3>{computerName(id)}</h3>
+                <h3><ComputerName id={id} /></h3>
                 <p className={`state ${risk === null ? "off" : suspicious ? "bad" : "good"}`}>
                   {risk !== null && <StatusIcon bad={suspicious} />}{state}
                 </p>

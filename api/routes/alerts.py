@@ -19,7 +19,7 @@ class Review(BaseModel):
 
 @router.get("")
 def list_alerts(request: Request) -> list[dict]:
-    return request.app.state.database.alerts()
+    return request.app.state.database.alerts(100)
 
 
 @router.get("/summary")

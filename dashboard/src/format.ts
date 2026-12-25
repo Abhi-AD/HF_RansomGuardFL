@@ -27,7 +27,7 @@ export const SIGNS: Record<string, string> = {
 export const computerName = (id: string) => COMPUTERS[id]?.name ?? id;
 export const hasSeen = (id: string) => COMPUTERS[id]?.seen ?? "its own examples";
 
-/** The shared model is the one green line. Computers alone are greys with their own line pattern. */
+/** The shared model is the one green line. Each computer alone has its own colour and line pattern. */
 export const TOGETHER = "together";
 export const learnerName = (id: string) => (id === TOGETHER ? "All together" : computerName(id));
 export const learnerColor = (id: string) =>

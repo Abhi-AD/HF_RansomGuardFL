@@ -1,6 +1,6 @@
 /* One accent on black: green is the shared model, the main action and "safe".
-   Red is kept for danger only. The computers learning alone are greys, told apart by
-   line pattern. --good and --bad were checked for colour blindness on --surface. */
+   Red is kept for danger only. Each computer has its own blue, amber or pink, plus a line
+   pattern. These and --good and --bad were checked for colour blindness on --surface. */
 :root {
   color-scheme: dark;
   --canvas: #070a08;
@@ -19,9 +19,9 @@
   --bad: #f4483d;
 
   --together: var(--green);
-  --client_1: #e6eee8;
-  --client_2: #a3b1a8;
-  --client_3: #829188;
+  --client_1: #3987e5;
+  --client_2: #c98500;
+  --client_3: #d55181;
 
   --display: "Inter Tight Variable", system-ui, sans-serif;
   font-family: "Inter Variable", system-ui, sans-serif;
@@ -92,12 +92,27 @@ progress::-moz-progress-bar { background: var(--green); }
 .network p { font-weight: 500; }
 .network .soft { font-weight: 400; color: var(--quiet); line-height: 1.5; }
 .network .small { font-size: 0.8125rem; }
-.model svg { width: 64px; display: block; margin: 0 auto 8px; color: var(--green); }
-.links { display: block; width: 100%; height: 64px; margin-block: 8px; overflow: visible; }
-.links path { fill: none; stroke: var(--control); stroke-width: 1.5; stroke-dasharray: 2 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.model svg { width: 64px; display: block; margin: 0 auto 8px; color: var(--green); overflow: visible; animation: combine var(--cycle) ease-in-out infinite; }
+.links { height: 64px; margin-block: 8px; }
+.links svg { display: block; overflow: visible; }
+.links path { fill: none; stroke: var(--control); stroke-width: 1.5; stroke-dasharray: 2 8; stroke-linecap: round; }
 .training .links path { stroke: var(--green); animation: travel 0.7s linear infinite; }
 .training .links path.sent { stroke-dasharray: none; animation: none; }
 @keyframes travel { to { stroke-dashoffset: -10; } }
+.packet.update { fill: var(--ink); }
+.packet.model { fill: var(--green); filter: drop-shadow(0 0 5px var(--green)); }
+/* The shield glows and sends out a ripple as the updates arrive. */
+.model .ripple { opacity: 0; transform-origin: center; animation: ripple var(--cycle) ease-out infinite; }
+@keyframes combine { 0%, 34%, 62%, 100% { filter: none; } 44% { filter: drop-shadow(0 0 12px var(--green)); } }
+@keyframes ripple { 0%, 37% { opacity: 0; transform: scale(1); } 40% { opacity: 0.8; } 60%, 100% { opacity: 0; transform: scale(1.45); } }
+/* Each screen redraws itself when the new model reaches it. */
+.device .screen { stroke-dasharray: 1 1; animation: redraw var(--cycle) ease-out infinite; }
+.offline .device .screen { animation: none; }
+@keyframes redraw { 0%, 88% { stroke-dashoffset: 0; } 89% { stroke-dashoffset: 1; } 100% { stroke-dashoffset: 0; } }
+.flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; margin-top: 20px; }
+.flow i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+.flow .update { background: var(--ink); }
+.flow .model-dot { background: var(--green); }
 .network ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .device { width: 72px; display: block; margin: 0 auto 8px; color: var(--quiet); }
 .device .screen { stroke: var(--green); }
@@ -180,9 +195,6 @@ tbody th { font-weight: 500; }
 .targets { display: grid; gap: 16px; margin-bottom: auto; }
 .targets p { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 .targets i { display: block; height: 10px; border-radius: 0 4px 4px 0; }
-.picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
-.picker label { color: var(--quiet); }
-select { font: inherit; color: var(--ink); background: var(--surface); min-height: 40px; padding: 4px 12px; border: 1px solid var(--control); border-radius: 6px; max-width: 100%; }
 .reach { stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: 0.6; }
 .half { fill: color-mix(in oklab, currentColor 45%, var(--surface)); }
 .heat th:first-child { max-width: 260px; overflow-wrap: anywhere; }
@@ -193,8 +205,28 @@ select { font: inherit; color: var(--ink); background: var(--surface); min-heigh
 .records th:nth-child(2), .records td:nth-child(2) { text-align: left; }
 .records .picked { color: var(--ink); background: var(--raised); }
 .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
-.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-.pager p { margin-left: 8px; }
+
+/* Search and pages */
+.search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; flex: 1 1 280px; max-width: 520px; }
+.search label { display: grid; gap: 8px; flex: 1 1 200px; min-width: 0; color: var(--quiet); }
+.search input { font: inherit; color: var(--ink); background: var(--surface); width: 100%; min-height: 40px; padding: 8px 16px; border: 1px solid var(--control); border-radius: 9999px; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
+.pagination ul { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; }
+.pagination button { min-width: 40px; }
+.pagination button[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--canvas); font-weight: 500; }
+
+/* A dropdown that can be searched */
+.search-select { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.search-select label { color: var(--quiet); }
+.search-select > div { position: relative; flex: 1 1 220px; max-width: 360px; min-width: 0; }
+.search-select input { font: inherit; color: var(--ink); background: var(--surface); width: 100%; min-height: 40px; padding: 8px 16px; border: 1px solid var(--control); border-radius: 9999px; text-overflow: ellipsis; }
+.search-select .options { position: absolute; z-index: 3; top: calc(100% + 4px); left: 0; right: 0; padding: 6px; background: var(--raised); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 12px 45px rgb(0 0 0 / 0.6); }
+.search-select ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
+.search-select li { padding: 8px 10px; border-radius: 6px; overflow-wrap: anywhere; cursor: pointer; }
+.search-select li.group { color: var(--quiet); font-size: 0.8125rem; cursor: default; }
+.search-select li.active { background: var(--wash); }
+.search-select li[aria-selected="true"] { color: var(--green); font-weight: 500; }
+.search-select .options p { padding: 6px 10px 2px; font-size: 0.8125rem; }
 
 /* Checking a file */
 .placeholder { display: grid; place-items: center; min-height: 304px; text-align: center; color: var(--quiet); }
@@ -234,6 +266,8 @@ select { font: inherit; color: var(--ink); background: var(--surface); min-heigh
 .column { outline: none; }
 .column:hover > rect:first-child, .column:focus-visible > rect:first-child { fill: var(--raised); }
 .legend .swatch { margin: 0; }
+.computer { white-space: nowrap; }
+.monitors h3 .swatch { width: 10px; height: 10px; }
 .risks { display: grid; gap: 20px; }
 .risks p { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
 .risks strong { font-family: var(--display); font-size: 1.25rem; font-weight: 500; }
@@ -263,7 +297,6 @@ a { color: var(--green); }
 .incidents td span.quiet { display: block; }
 .incidents td button { white-space: nowrap; }
 .chip { display: inline-block; padding: 2px 12px; border: 1px solid var(--edge); border-radius: 9999px; color: var(--quiet); }
-.incidents .more { margin-top: 12px; }
 .steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0 0; padding: 0; color: var(--quiet); }
 .steps li { border-top: 2px solid var(--green); padding-top: 12px; }
 .steps strong { display: block; color: var(--ink); }
@@ -370,7 +403,8 @@ button.solid:hover:not(:disabled) { background: #fff; }
 }
 /* Fingers need bigger targets than a mouse pointer. */
 @media (max-width: 1024px), (pointer: coarse) {
-  button, .button, .choice span, select, summary { min-height: 44px; }
+  button, .button, .choice span, summary, .search input, .search-select input, .search-select [role=option] { min-height: 44px; }
+  .pagination button { min-width: 44px; }
 }
 /* A phone on its side: height is scarce, so nothing stays pinned but the popup. */
 @media (max-height: 500px) {
@@ -394,4 +428,5 @@ button.solid:hover:not(:disabled) { background: #fff; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before { transition: none !important; animation: none !important; }
+  .packet { display: none; }
 }

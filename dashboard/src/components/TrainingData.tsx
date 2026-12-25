@@ -3,6 +3,9 @@ import { getDataset, getFeature, getRows, type Dataset, type Feature, type Featu
 import { RangeChart } from "../charts/RangeChart";
 import { percent, targetColor, tidy } from "../format";
 import { Choice } from "./Choice";
+import { Pagination } from "./Pagination";
+import { SearchBox } from "./SearchBox";
+import { SearchSelect } from "./SearchSelect";
 
 const FIRST = "registry_total"; // differs clearly between the targets
 const ALL = "all";
@@ -40,6 +43,9 @@ function Explorer({ dataset }: { dataset: Dataset }) {
   const [name, setName] = useState(features.find((f) => f.name === FIRST)?.name ?? features[0]!.name);
   const feature = features.find((f) => f.name === name)!;
   const { data: detail, error } = useLoaded(() => getFeature(name), [name]);
+  // Numbers first, then text, each in the order of the file.
+  const choices = [...features].sort((a, b) => Number(b.numeric) - Number(a.numeric))
+    .map((f) => ({ value: f.name, label: f.name, group: f.numeric ? "Numbers" : "Text" }));
 
   return (
     <>
@@ -57,10 +63,7 @@ function Explorer({ dataset }: { dataset: Dataset }) {
         </figure>
         <figure className="card">
           <figcaption>
-            <div className="picker">
-              <label htmlFor="feature">Feature</label>
-              <FeatureSelect features={features} value={name} onChange={setName} />
-            </div>
+            <SearchSelect label="Feature" options={choices} value={name} onChange={setName} />
             <h3>{feature.label ?? feature.name}, for each target</h3>
             <p>
               {feature.numeric ? "Dot: the middle file. Bar: the middle half. Line: the middle 80%."
@@ -88,17 +91,6 @@ function Targets({ targets, rows }: { targets: Dataset["targets"]; rows: number 
         </li>
       ))}
     </ul>
-  );
-}
-
-function FeatureSelect({ features, value, onChange }: { features: Feature[]; value: string; onChange: (name: string) => void }) {
-  const options = (numeric: boolean) => features.filter((f) => f.numeric === numeric)
-    .map((f) => <option key={f.name} value={f.name}>{f.name}</option>);
-  return (
-    <select id="feature" value={value} onChange={(event) => onChange(event.target.value)}>
-      <optgroup label="Numbers">{options(true)}</optgroup>
-      <optgroup label="Text">{options(false)}</optgroup>
-    </select>
   );
 }
 
@@ -133,7 +125,9 @@ function FeatureChart({ detail, label }: { detail: FeatureDetail; label: string 
 function Records({ features, targets, selected }: { features: Feature[]; targets: string[]; selected: string }) {
   const [target, setTarget] = useState(ALL);
   const [page, setPage] = useState(1);
-  const { data, error } = useLoaded<RowPage>(() => getRows(target === ALL ? null : target, page), [target, page]);
+  const [search, setSearch] = useState("");
+  const { data, error } = useLoaded<RowPage>(
+    () => getRows(target === ALL ? null : target, page, search), [target, page, search]);
   const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
   // The feature shown in the chart comes first, so the table needs no searching.
   const columns = features.map((f, index) => ({ ...f, index }))
@@ -147,9 +141,12 @@ function Records({ features, targets, selected }: { features: Feature[]; targets
       <div className="controls">
         <Choice name="target" legend="Target" options={options} value={target}
           onChange={(next) => { setTarget(next); setPage(1); }} />
+        <SearchBox label="Search the records" placeholder="Any value, such as PE32+" value={search}
+          onSearch={(text) => { setSearch(text); setPage(1); }} />
       </div>
       {error && <p className="quiet">The records could not be loaded: {error}</p>}
-      {data && (
+      {data && data.total === 0 && <p className="quiet" role="status">No records match “{search}”.</p>}
+      {data && data.total > 0 && (
         <>
           <div className="table-scroll" tabIndex={0} role="group" aria-label="Training records">
             <table>
@@ -173,11 +170,7 @@ function Records({ features, targets, selected }: { features: Feature[]; targets
               </tbody>
             </table>
           </div>
-          <div className="pager">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
-            <p className="quiet" role="status">Page {page.toLocaleString()} of {pages.toLocaleString()}, {data.total.toLocaleString()} records</p>
-          </div>
+          <Pagination unit="records" page={page} pages={pages} total={data.total} onPage={setPage} />
         </>
       )}
     </div>

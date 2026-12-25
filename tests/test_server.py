@@ -169,6 +169,9 @@ def test_training_data_shows_features_with_their_targets(server, settings):
     assert page["total"] == 1
     assert page["rows"] == [{"number": 3, "target": "Ransomware", "values": ["10", "PE32+"]}]
     assert server.get("/api/dataset/rows", params={"page": 9}).json()["rows"] == []
+    found = server.get("/api/dataset/rows", params={"search": "pe32+"}).json()
+    assert found["total"] == 1 and found["rows"][0]["number"] == 3
+    assert server.get("/api/dataset/rows", params={"search": "pe32+", "target": "Benign"}).json()["total"] == 0
     assert server.get("/api/dataset/rows", params={"target": "nothing"}).status_code == 404
 
 

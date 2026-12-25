@@ -81,8 +81,15 @@ class TrainingData:
             groups.append({"target": target, "shares": [counts[v] / len(members) for v in top]})
         return {"name": name, "numeric": False, "values": top, "groups": groups}
 
-    def page(self, target: str | None, page: int) -> dict:
+    @cached_property
+    def _text(self) -> list[str]:
+        """Each record as one lower-case line, to search in."""
+        return ["\n".join((target, *row)).lower() for target, row in zip(self.target, self.rows)]
+
+    def page(self, target: str | None, page: int, search: str = "") -> dict:
         members = self._members[target] if target else range(len(self.rows))
+        if wanted := search.strip().lower():
+            members = [i for i in members if wanted in self._text[i]]
         shown = members[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
         return {"total": len(members), "size": PAGE_SIZE,
                 "rows": [{"number": i + 1, "target": self.target[i], "values": self.rows[i]}
@@ -121,8 +128,9 @@ def feature(name: str, request: Request) -> dict:
 
 @router.get("/rows")
 def rows(request: Request, target: str | None = None,
-         page: Annotated[int, Query(ge=1)] = 1) -> dict:
+         page: Annotated[int, Query(ge=1)] = 1,
+         search: Annotated[str, Query(max_length=100)] = "") -> dict:
     data = _data(request)
     if target is not None and target not in dict(data.targets):
         raise HTTPException(404, "No target has that name")
-    return data.page(target, page)
+    return data.page(target, page, search)

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getAlertSummary, type Alert, type AlertSummary, type Machine, type Period } from "../api";
 import { AttackTimeline } from "../charts/AttackTimeline";
 import { computerName, learnerColor, placeName, SIGNS } from "../format";
+import { ComputerName } from "./ComputerName";
 import { Choice } from "./Choice";
 import { StatusIcon } from "./FileCheck";
 
@@ -99,7 +100,7 @@ export function Overview({ machines, alerts, ready }: Omit<Props, "act">) {
               const score = machine.online && machine.risk !== null ? Math.round(machine.risk * 100) : null;
               return (
                 <li key={machine.id} className={tone}>
-                  <p><span>{computerName(machine.id)}</span><span><strong>{score ?? "–"}</strong> {LEVELS[tone]}</span></p>
+                  <p><ComputerName id={machine.id} /><span><strong>{score ?? "–"}</strong> {LEVELS[tone]}</span></p>
                   <span className="meter" role="meter" aria-label={`Risk for ${computerName(machine.id)}`}
                     aria-valuemin={0} aria-valuemax={100} aria-valuenow={score ?? 0}>
                     <i style={{ width: `${score ?? 0}%` }} /><b style={{ left: "80%" }} />
@@ -123,7 +124,7 @@ export function Overview({ machines, alerts, ready }: Omit<Props, "act">) {
                 <li key={machine.id} className={tone}>
                   <span className="pin" aria-hidden="true" />
                   <p className="room">{placeName(machine.id)}</p>
-                  <p className="quiet">{computerName(machine.id)}</p>
+                  <p className="quiet"><ComputerName id={machine.id} /></p>
                   <p className="count"><strong>{count}</strong> {count === 1 ? "attack" : "attacks"}</p>
                   <p className="tone">{LEVELS[tone]}</p>
                 </li>

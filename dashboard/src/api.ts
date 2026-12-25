@@ -112,8 +112,10 @@ export async function getSnapshot(): Promise<Snapshot> {
 
 export const getDataset = () => request<Dataset>("/dataset");
 export const getFeature = (name: string) => request<FeatureDetail>(`/dataset/features/${encodeURIComponent(name)}`);
-export const getRows = (target: string | null, page: number) =>
-  request<RowPage>(`/dataset/rows?${new URLSearchParams({ page: String(page), ...(target && { target }) })}`);
+export const getRows = (target: string | null, page: number, search: string) =>
+  request<RowPage>(`/dataset/rows?${new URLSearchParams({
+    page: String(page), ...(target && { target }), ...(search && { search }),
+  })}`);
 
 export const startTraining = () => request("/runs", "POST", {});
 export const simulateAttack = (id: string, attack: string) =>
