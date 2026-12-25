@@ -20,6 +20,8 @@ class LocalTrainer:
     y: np.ndarray
     x_test: np.ndarray
     y_test: np.ndarray
+    kind: str = "activity"
+    ransomware_test: np.ndarray | None = None
     _run_id: int | None = None
     _alone: Weights = field(default_factory=list)
 
@@ -31,10 +33,11 @@ class LocalTrainer:
             self._run_id, self._alone = run_id, global_weights
         update = self._fit(global_weights, epochs, round_number)
         self._alone = self._fit(self._alone, epochs, round_number)
-        baseline = evaluate(RansomwareModel(self._alone), self.x_test, self.y_test)
+        baseline = evaluate(RansomwareModel(self._alone, kind=self.kind), self.x_test,
+                            self.y_test, self.ransomware_test)
         return update, baseline
 
     def _fit(self, weights: Weights, epochs: int, seed: int) -> Weights:
-        model = RansomwareModel(weights, seed=seed)
+        model = RansomwareModel(weights, seed=seed, kind=self.kind)
         model.train(self.x, self.y, epochs)
         return model.get_weights()

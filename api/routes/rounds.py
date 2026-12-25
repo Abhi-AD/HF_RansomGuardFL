@@ -8,7 +8,7 @@ router = APIRouter(prefix="/api/runs", tags=["training"])
 
 
 class NewRun(BaseModel):
-    rounds: int = Field(default=15, ge=1, le=50)
+    rounds: int = Field(default=25, ge=1, le=50)
     epochs: int = Field(default=3, ge=1, le=10)
 
 

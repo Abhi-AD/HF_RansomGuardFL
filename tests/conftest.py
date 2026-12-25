@@ -1,3 +1,5 @@
+import csv
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -9,14 +11,25 @@ TOKEN = "test-token-that-is-long-enough"
 test_windows.__test__ = False  # its name starts with "test_", but it isn't a test
 
 
+def write_dataset(path, step=8):
+    """A small slice of the real file dataset, to keep the tests quick."""
+    with (ROOT / "ML" / "Dataset" / "ransom.csv").open(newline="", encoding="utf-8") as source:
+        rows = list(csv.DictReader(source))
+    with path.open("w", newline="", encoding="utf-8") as target:
+        writer = csv.DictWriter(target, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows[::step])
+
+
 @pytest.fixture
 def settings(tmp_path):
     for client_id in CLIENTS:
         write_events(tmp_path / "data" / client_id / "events.csv", client_windows(client_id)[:120])
     write_events(tmp_path / "data" / "test" / "events.csv", test_windows()[::6])
+    write_dataset(tmp_path / "files.csv")
     assert ROOT not in tmp_path.parents
     return Settings(_env_file=None, client_token=TOKEN, database_path=tmp_path / "test.db",
-                    data_dir=tmp_path / "data")
+                    data_dir=tmp_path / "data", dataset_path=tmp_path / "files.csv")
 
 
 @pytest.fixture

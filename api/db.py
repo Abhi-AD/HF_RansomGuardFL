@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: two models per round, and a file count per client
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clients (
@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS clients (
     profile      TEXT NOT NULL,
     raw_bytes    INTEGER NOT NULL,
     windows      INTEGER NOT NULL,
+    files        INTEGER NOT NULL,
     created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE TABLE IF NOT EXISTS runs (
@@ -64,6 +65,7 @@ class Database:
     def initialize(self) -> None:
         """Create the file and tables if needed. Safe to call on every start."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._set_aside_version_1()
         with self._connect() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, SCHEMA_VERSION):
@@ -80,6 +82,20 @@ class Database:
                 "WHERE status = 'running'"
             )
 
+    def _set_aside_version_1(self) -> None:
+        """Version 1 can't hold the new results. Keep it as a backup and start fresh."""
+        if not self._path.is_file():
+            return
+        with self._connect() as db:
+            if db.execute("PRAGMA user_version").fetchone()[0] != 1:
+                return
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        backup = self._path.with_name(self._path.name + ".v1.bak")
+        self._path.replace(backup)
+        for suffix in ("-wal", "-shm"):
+            self._path.with_name(self._path.name + suffix).unlink(missing_ok=True)
+        print(f"Kept the old database as {backup.name} and created a new one")
+
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self._path, timeout=10)
@@ -92,19 +108,21 @@ class Database:
             db.close()
 
     # Clients
-    def save_client(self, client_id: str, profile: str, raw_bytes: int, windows: int) -> None:
+    def save_client(self, client_id: str, profile: str, raw_bytes: int, windows: int,
+                    files: int) -> None:
         with self._connect() as db:
             db.execute(
-                "INSERT INTO clients (id, profile, raw_bytes, windows) VALUES (?, ?, ?, ?) "
+                "INSERT INTO clients (id, profile, raw_bytes, windows, files) VALUES (?, ?, ?, ?, ?) "
                 "ON CONFLICT (id) DO UPDATE SET profile = excluded.profile, "
-                "raw_bytes = excluded.raw_bytes, windows = excluded.windows",
-                (client_id, profile, raw_bytes, windows),
+                "raw_bytes = excluded.raw_bytes, windows = excluded.windows, "
+                "files = excluded.files",
+                (client_id, profile, raw_bytes, windows, files),
             )
 
     def clients(self) -> list[dict]:
         with self._connect() as db:
             rows = db.execute(
-                "SELECT c.id, c.profile, c.raw_bytes, c.windows, "
+                "SELECT c.id, c.profile, c.raw_bytes, c.windows, c.files, "
                 "COALESCE((SELECT SUM(bytes_sent) FROM updates WHERE client_id = c.id AND run_id = "
                 "(SELECT MAX(id) FROM runs)), 0) AS bytes_sent FROM clients c ORDER BY c.id"
             )
@@ -136,12 +154,15 @@ class Database:
                  json.dumps(baseline) if baseline else None, rejected),
             )
 
-    def save_round(self, run_id: int, number: int, metrics: dict, weights: list) -> None:
+    def save_round(self, run_id: int, number: int, metrics: dict, weights: dict) -> None:
         with self._connect() as db:
             db.execute(
                 "INSERT INTO rounds (run_id, number, metrics, weights) VALUES (?, ?, ?, ?)",
                 (run_id, number, json.dumps(metrics), json.dumps(weights)),
             )
+            # Only the newest weights are ever used, and they are large.
+            db.execute("UPDATE rounds SET weights = '{}' WHERE run_id = ? AND number < ?",
+                       (run_id, number))
 
     def latest_run(self) -> dict | None:
         """The newest run with per-round metrics, without the model weights."""
@@ -164,7 +185,7 @@ class Database:
                     rounds[row["round"]]["alone"][row["client_id"]] = json.loads(row["baseline"])
             return {**dict(run), "rounds": list(rounds.values())}
 
-    def latest_model(self) -> tuple[str, list] | None:
+    def latest_model(self) -> tuple[str, dict] | None:
         """The version and weights of the newest model from a completed run."""
         with self._connect() as db:
             row = db.execute(

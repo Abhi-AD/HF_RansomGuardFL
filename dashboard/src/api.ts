@@ -3,13 +3,17 @@ export type Metrics = {
   recall: number;
   f1: number;
   false_positive_rate: number;
+  ransomware_recall?: number;
 };
+
+export type ByModel = { files: Metrics; activity: Metrics };
 
 export type Machine = {
   id: string;
   profile: string;
   raw_bytes: number;
   windows: number;
+  files: number;
   bytes_sent: number;
   online: boolean;
   risk: number | null;
@@ -18,8 +22,8 @@ export type Machine = {
 
 export type Round = {
   number: number;
-  federated: Metrics;
-  alone: Record<string, Metrics>;
+  federated: ByModel;
+  alone: Record<string, ByModel>;
   rejected: Record<string, string>;
 };
 
@@ -39,6 +43,17 @@ export type Alert = {
   simulated: boolean;
   reviewed: boolean;
   created_at: string;
+};
+
+export type FileKind = "ransomware" | "safe" | "other";
+
+export type FileResult = {
+  name: string;
+  dangerous: boolean;
+  risk: number;
+  actual: string;
+  correct: boolean;
+  reasons: { label: string; value: number; typical: number }[];
 };
 
 export type Snapshot = { machines: Machine[]; run: Run | null; alerts: Alert[] };
@@ -68,7 +83,8 @@ export async function getSnapshot(): Promise<Snapshot> {
   return { machines, run: latest.run, alerts };
 }
 
-export const startTraining = (rounds: number) => request("/runs", "POST", { rounds });
+export const startTraining = () => request("/runs", "POST", {});
 export const simulateAttack = (id: string, attack: string) =>
   request(`/clients/${id}/simulate`, "POST", { attack });
 export const reviewAlert = (id: number) => request(`/alerts/${id}`, "PATCH", { reviewed: true });
+export const checkFile = (kind: FileKind) => request<FileResult>("/files/check", "POST", { kind });

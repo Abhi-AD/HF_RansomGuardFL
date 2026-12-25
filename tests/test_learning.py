@@ -6,6 +6,8 @@ import pytest
 from client.detect import Detector
 from client.features import extract
 from coordinator.strategy import RejectedUpdate, federated_average, validate_update
+from shared.dataset import FAMILIES, _split, client_files, held_out_rows
+from shared.filefeatures import INPUTS, NUMERIC
 from shared.model import RansomwareModel, to_json
 from shared.schema import FEATURES
 from simulator.events import Event
@@ -72,3 +74,21 @@ def test_detector_waits_for_two_windows_and_alerts_once():
     raw = extract(attack_window("in_place", "office", Random(1)))
     alerts = [detector.score(raw)[1] for _ in range(4)]
     assert [bool(a) for a in alerts] == [False, True, False, False]
+
+
+def test_the_file_scanner_never_sees_sandbox_verdicts():
+    assert not any(word in name for name in NUMERIC
+                   for word in ("malicious", "suspicious", "monitored", "unknown", "threats"))
+
+
+def test_test_files_are_never_used_for_training(settings):
+    path = settings.dataset_file
+    held_out = {row["md5"] for row in held_out_rows(path)}
+    train, _ = _split(path)
+    assert held_out and held_out.isdisjoint(row["md5"] for row in train)
+
+
+def test_each_machine_learns_one_kind_of_attack(settings):
+    for client_id in FAMILIES:
+        x, y = client_files(settings.dataset_file, client_id)
+        assert x.shape[1] == INPUTS and 0 < y.mean() < 1

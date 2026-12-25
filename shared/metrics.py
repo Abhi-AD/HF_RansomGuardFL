@@ -6,7 +6,8 @@ from shared.model import RansomwareModel
 METRICS = ("precision", "recall", "f1", "false_positive_rate")
 
 
-def evaluate(model: RansomwareModel, x: np.ndarray, y: np.ndarray) -> dict[str, float]:
+def evaluate(model: RansomwareModel, x: np.ndarray, y: np.ndarray,
+             ransomware: np.ndarray | None = None) -> dict[str, float]:
     predicted = model.risk(x) >= 0.5
     actual = y == 1
     tp = int((predicted & actual).sum())
@@ -15,9 +16,12 @@ def evaluate(model: RansomwareModel, x: np.ndarray, y: np.ndarray) -> dict[str, 
     tn = int((~predicted & ~actual).sum())
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
-    return {
+    result = {
         "precision": precision,
         "recall": recall,
         "f1": 2 * precision * recall / (precision + recall) if precision + recall else 0.0,
         "false_positive_rate": fp / (fp + tn) if fp + tn else 0.0,
     }
+    if ransomware is not None and ransomware.any():
+        result["ransomware_recall"] = float(predicted[ransomware].mean())
+    return result

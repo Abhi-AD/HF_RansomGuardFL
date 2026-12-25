@@ -1,22 +1,13 @@
 import { useState } from "react";
-import { startTraining, type Run } from "./api";
+import { startTraining } from "./api";
 import { Alerts } from "./components/Alerts";
-import { MachineCard } from "./components/MachineCard";
+import { Computers } from "./components/Computers";
+import { FileCheck } from "./components/FileCheck";
 import { Results } from "./components/Results";
 import { useSnapshot } from "./useSnapshot";
 
-function status(run: Run | null): string {
-  if (!run) return "No model yet. Train one to start detecting.";
-  if (run.status === "running") {
-    return `Training round ${Math.min(run.rounds.length + 1, run.total_rounds)} of ${run.total_rounds}`;
-  }
-  if (run.status === "failed") return `Training stopped. ${run.message ?? ""}`;
-  return `Model ready after ${run.total_rounds} rounds. All machines are using it.`;
-}
-
 export function App() {
   const { snapshot, connected, refresh } = useSnapshot();
-  const [rounds, setRounds] = useState(15);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,38 +22,18 @@ export function App() {
   };
 
   const run = snapshot?.run ?? null;
+  const machines = snapshot?.machines ?? [];
   const training = run?.status === "running";
-  const trained = run?.status === "completed" || (snapshot?.machines.some((m) => m.risk !== null) ?? false);
+  // A machine only has a risk score once it holds a finished model.
+  const ready = run?.status === "completed" || machines.some((m) => m.risk !== null);
+  const last = run?.rounds.at(-1);
 
   return (
     <>
       <header>
-        <div className="header-inner">
-          <div>
-            <h1>RansomGuard FL</h1>
-            <p role="status">{snapshot ? status(run) : "Connecting"}</p>
-          </div>
-          <form
-            onSubmit={async (event) => {
-              event.preventDefault();
-              setStarting(true);
-              await act(() => startTraining(rounds));
-              setStarting(false);
-            }}
-          >
-            <label>
-              Rounds
-              <input type="number" min={1} max={50} required value={rounds}
-                onChange={(event) => setRounds(event.target.valueAsNumber || 1)} />
-            </label>
-            <button className="primary" disabled={!connected || training || starting}>
-              {training ? "Training" : run ? "Train again" : "Train model"}
-            </button>
-          </form>
-          {training && (
-            <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
-          )}
-        </div>
+        <p className="brand">RansomGuard FL</p>
+        <h1>Computers learn to spot ransomware together</h1>
+        <p>Each one keeps its own data. Only what it learned is shared.</p>
       </header>
 
       <main>
@@ -73,23 +44,37 @@ export function App() {
         )}
         {error && <p className="banner" role="alert">{error}</p>}
 
-        <section aria-labelledby="machines">
-          <h2 id="machines">Raw logs stay on each machine</h2>
-          <div className="machines">
-            {snapshot?.machines.map((machine) => (
-              <MachineCard key={machine.id} machine={machine} trained={trained} act={act} />
-            ))}
-            {snapshot?.machines.length === 0 && <p className="empty">Waiting for machines to connect.</p>}
-          </div>
+        <section aria-labelledby="train">
+          <h2 id="train"><span aria-hidden="true">1</span>Train the protection</h2>
+          <button className="primary" disabled={!connected || training || starting} onClick={async () => {
+            setStarting(true);
+            await act(() => startTraining());
+            setStarting(false);
+          }}>
+            {training ? "Training…" : ready ? "Train again" : "Start training"}
+          </button>
+          {training && (
+            <>
+              <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
+              <p className="hint" role="status">Round {Math.min(run.rounds.length + 1, run.total_rounds)} of {run.total_rounds}</p>
+            </>
+          )}
+          {run?.status === "failed" && <p className="hint">Training stopped. {run.message}</p>}
+          {last && <Results round={last} />}
         </section>
 
-        <div className="columns">
-          <Results run={run} />
+        <section aria-labelledby="check">
+          <h2 id="check"><span aria-hidden="true">2</span>Check a file</h2>
+          <FileCheck ready={ready} act={act} />
+        </section>
+
+        <section aria-labelledby="watch">
+          <h2 id="watch"><span aria-hidden="true">3</span>Watch the computers</h2>
+          <Computers machines={machines} ready={ready} act={act} />
           <Alerts alerts={snapshot?.alerts ?? []} act={act} />
-        </div>
-        <footer>
-          All activity here is simulated. No real files are touched and no malware is used.
-        </footer>
+        </section>
+
+        <footer>A demonstration. It does not yet protect real computers.</footer>
       </main>
     </>
   );

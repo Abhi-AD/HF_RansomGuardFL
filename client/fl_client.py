@@ -15,6 +15,7 @@ from client.detect import Detector
 from client.features import extract, load_dataset
 from client.train import LocalTrainer
 from shared.config import Settings, get_settings
+from shared.dataset import client_files, held_out_files
 from shared.model import from_json, to_json
 from simulator.benign import benign_window
 from simulator.generate import CLIENTS
@@ -33,8 +34,15 @@ class FederatedClient:
         path = settings.data_root / client_id / "events.csv"
         x, y = load_dataset(path)
         x_test, y_test = load_dataset(settings.data_root / "test" / "events.csv")
-        self._raw_bytes, self._examples = path.stat().st_size, len(y)
-        self._trainer = LocalTrainer(x, y, x_test, y_test)
+        files_x, files_y = client_files(settings.dataset_file, client_id)
+        files_x_test, files_y_test, ransomware = held_out_files(settings.dataset_file)
+        self._raw_bytes = path.stat().st_size
+        self._examples = {"activity": len(y), "files": len(files_y)}
+        self._trainers = {
+            "activity": LocalTrainer(x, y, x_test, y_test),
+            "files": LocalTrainer(files_x, files_y, files_x_test, files_y_test,
+                                  kind="files", ransomware_test=ransomware),
+        }
         self._detector = Detector(x[y == 0], settings.alert_threshold)
         self._model_version: str | None = None
         self._random = Random()
@@ -43,7 +51,7 @@ class FederatedClient:
 
     def register(self) -> None:
         self._post("register", profile=self._profile, raw_bytes=self._raw_bytes,
-                   windows=self._examples)
+                   windows=self._examples["activity"], files=self._examples["files"])
         log.info("%s registered", self._id)
 
     def step(self) -> bool:
@@ -51,7 +59,7 @@ class FederatedClient:
         task = self._post("heartbeat", risk=self._watch()).json()
         if task["model_version"] not in (None, self._model_version):
             model = self._get("model").json()
-            self._detector.update_model(from_json(model["weights"]))
+            self._detector.update_model(from_json(model["weights"]["activity"]))
             self._model_version = model["version"]
         if task["action"] == "train":
             self._train(task)
@@ -78,11 +86,15 @@ class FederatedClient:
         return risk
 
     def _train(self, task: dict) -> None:
-        weights, baseline = self._trainer.train_round(
-            task["run_id"], task["round"], from_json(task["weights"]), task["epochs"])
+        weights, baseline = {}, {}
+        for kind, trainer in self._trainers.items():
+            # The file model overfits its own attack type if it trains longer.
+            epochs = task["epochs"] if kind == "activity" else 1
+            trained, baseline[kind] = trainer.train_round(
+                task["run_id"], task["round"], from_json(task["weights"][kind], kind), epochs)
+            weights[kind] = to_json(trained)
         result = self._post("updates", run_id=task["run_id"], round=task["round"],
-                            examples=self._examples, weights=to_json(weights),
-                            baseline=baseline).json()
+                            examples=self._examples, weights=weights, baseline=baseline).json()
         if not result["accepted"]:
             log.warning("%s: update rejected: %s", self._id, result["reason"])
 
@@ -126,7 +138,7 @@ def main() -> None:
     with httpx.Client(
         base_url=f"{settings.server_url}/api/federated/",
         headers={"Authorization": f"Bearer {settings.client_token}"},
-        timeout=10,
+        timeout=30,
         trust_env=False,  # a system proxy must not see local traffic
     ) as http:
         run(FederatedClient(args.client_id, settings, http))

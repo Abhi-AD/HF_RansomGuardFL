@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from api.dependencies import CLIENT_ID_PATTERN, CoordinatorDep, require_client_token
+from shared.model import KINDS
 from shared.schema import FEATURES
 
-MAX_BODY_BYTES = 200_000
+MAX_BODY_BYTES = 3_000_000  # one update for both models is well under this
 
 
 def limit_body(request: Request) -> None:
@@ -28,6 +29,7 @@ class Registration(BaseModel):
     profile: Literal["office", "developer", "file_server"]
     raw_bytes: int = Field(ge=0)
     windows: int = Field(ge=1)
+    files: int = Field(ge=1)
 
 
 class Heartbeat(BaseModel):
@@ -40,15 +42,17 @@ class Metrics(BaseModel):
     recall: Score
     f1: Score
     false_positive_rate: Score
+    ransomware_recall: Score | None = None
 
 
 class Update(BaseModel):
     client_id: ClientIdField
     run_id: int
     round: int
-    examples: int = Field(ge=1, le=1_000_000)
-    weights: list
-    baseline: Metrics
+    examples: dict[Literal[KINDS], Annotated[int, Field(ge=1, le=1_000_000)]] = Field(
+        min_length=len(KINDS))
+    weights: dict[Literal[KINDS], list] = Field(min_length=len(KINDS))
+    baseline: dict[Literal[KINDS], Metrics] = Field(min_length=len(KINDS))
 
 
 class Reason(BaseModel):
@@ -65,7 +69,8 @@ class NewAlert(BaseModel):
 
 @router.post("/register", status_code=204)
 def register(body: Registration, coordinator: CoordinatorDep) -> None:
-    coordinator.register(body.client_id, body.profile, body.raw_bytes, body.windows)
+    coordinator.register(body.client_id, body.profile, body.raw_bytes, body.windows,
+                         body.files)
 
 
 @router.post("/heartbeat")
@@ -77,7 +82,8 @@ def heartbeat(body: Heartbeat, coordinator: CoordinatorDep) -> dict:
 def submit_update(body: Update, request: Request, coordinator: CoordinatorDep) -> dict:
     rejected = coordinator.submit(
         body.client_id, body.run_id, body.round, body.weights, body.examples,
-        body.baseline.model_dump(), int(request.headers["content-length"]))
+        {kind: metrics.model_dump(exclude_none=True) for kind, metrics in body.baseline.items()},
+        int(request.headers["content-length"]))
     return {"accepted": rejected is None, "reason": rejected}
 
 

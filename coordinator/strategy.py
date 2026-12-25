@@ -8,9 +8,10 @@ class RejectedUpdate(ValueError):
     """The update is unsafe to include in the global model."""
 
 
-def validate_update(data: list, global_weights: Weights, max_norm: float) -> Weights:
+def validate_update(data: list, global_weights: Weights, max_norm: float,
+                    kind: str = "activity") -> Weights:
     try:
-        weights = from_json(data)
+        weights = from_json(data, kind)
     except ValueError as error:
         raise RejectedUpdate(str(error)) from error
     change = np.sqrt(sum(((new - old) ** 2).sum() for new, old in zip(weights, global_weights)))

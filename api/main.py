@@ -12,10 +12,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.db import Database
-from api.routes import alerts, clients, federated, rounds
+from api.routes import alerts, clients, federated, files, rounds
 from client.features import load_dataset
 from coordinator.server import Coordinator, CoordinatorError, UnknownClient
 from shared.config import ROOT, Settings, get_settings
+from shared.dataset import held_out_files, held_out_rows
 
 DASHBOARD = ROOT / "dashboard" / "dist"
 
@@ -25,7 +26,11 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database = Database(settings.database_file)
         database.initialize()
-        test_data = load_dataset(settings.data_root / "test" / "events.csv")
+        test_data = {
+            "activity": load_dataset(settings.data_root / "test" / "events.csv"),
+            "files": held_out_files(settings.dataset_file),
+        }
+        app.state.scanner = files.Scanner(held_out_rows(settings.dataset_file))
         app.state.settings = settings
         app.state.database = database
         app.state.coordinator = Coordinator(database, test_data, settings)
@@ -41,7 +46,7 @@ def create_app(settings: Settings) -> FastAPI:
         status = 404 if isinstance(error, UnknownClient) else 409
         return JSONResponse({"detail": str(error)}, status)
 
-    for module in (federated, clients, rounds, alerts):
+    for module in (federated, clients, rounds, alerts, files):
         app.include_router(module.router)
     if DASHBOARD.is_dir():
         app.mount("/", StaticFiles(directory=DASHBOARD, html=True), name="dashboard")

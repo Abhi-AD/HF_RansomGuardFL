@@ -16,13 +16,14 @@ class Settings(BaseSettings):
     port: int = 8000
     database_path: Path = Path("ransomguard.db")
     data_dir: Path = Path("data")
+    dataset_path: Path = Path("ML/Dataset/ransom.csv")
 
     alert_threshold: float = Field(default=0.8, gt=0, lt=1)
     min_clients: int = Field(default=2, ge=2)
     round_timeout_seconds: float = 60
     client_offline_seconds: float = 10
     # Largest allowed change (L2 norm) in one client update.
-    max_update_norm: float = 25
+    max_update_norm: float = 60
 
     @property
     def database_file(self) -> Path:
@@ -31,6 +32,10 @@ class Settings(BaseSettings):
     @property
     def data_root(self) -> Path:
         return ROOT / self.data_dir
+
+    @property
+    def dataset_file(self) -> Path:
+        return ROOT / self.dataset_path
 
     @property
     def server_url(self) -> str:

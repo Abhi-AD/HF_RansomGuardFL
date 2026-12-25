@@ -1,13 +1,14 @@
-export const machineName = (id: string) => id.replace(/^client_/, "Machine ");
-
-const WORKLOADS: Record<string, string> = {
-  office: "Office computer",
-  developer: "Developer workstation",
-  file_server: "File server",
+const COMPUTERS: Record<string, { name: string; seen: string }> = {
+  client_1: { name: "Office computer", seen: "ransomware" },
+  client_2: { name: "Developer computer", seen: "remote-control trojans" },
+  client_3: { name: "File server", seen: "password stealers and other trojans" },
 };
-export const workload = (profile: string) => WORKLOADS[profile] ?? profile;
 
-export const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+export const computerName = (id: string) => COMPUTERS[id]?.name ?? id;
+export const hasSeen = (id: string) => COMPUTERS[id]?.seen ?? "its own examples";
+
+export const percent = (value: number | undefined) =>
+  value === undefined ? "–" : `${Math.round(value * 100)}%`;
 
 export function bytes(value: number): string {
   if (value < 1000) return `${value} B`;
@@ -18,14 +19,14 @@ export function bytes(value: number): string {
 export function reason({ feature, value }: { feature: string; value: number }): string {
   const n = Math.round(value);
   switch (feature) {
-    case "files_created": return `${n} files created`;
+    case "files_created": return `${n} new files in 10 seconds`;
     case "files_written": return `${n} files overwritten`;
     case "files_renamed": return `${n} files renamed`;
     case "files_deleted": return `${n} files deleted`;
-    case "folders_touched": return `${n} folders touched`;
-    case "entropy_increase": return `Files became more random (+${value.toFixed(1)} entropy)`;
+    case "folders_touched": return `${n} folders affected`;
+    case "entropy_increase": return "File contents became scrambled";
     case "high_entropy_share": return `${Math.round(value * 100)}% of changed files look encrypted`;
-    case "suspicious_process_starts": return "An Office app started a command shell";
+    case "suspicious_process_starts": return "An Office app started a command window";
     default: return `${feature}: ${value}`;
   }
 }

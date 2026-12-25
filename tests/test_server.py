@@ -4,10 +4,15 @@ import pytest
 
 from api.db import Database
 from client.fl_client import FederatedClient
-from shared.model import RansomwareModel, to_json
+from shared.model import KINDS, RansomwareModel, to_json
 from simulator.generate import CLIENTS
 
-ZERO = {"precision": 0, "recall": 0, "f1": 0, "false_positive_rate": 0}
+ZERO = {kind: {"precision": 0, "recall": 0, "f1": 0, "false_positive_rate": 0} for kind in KINDS}
+ONE_EACH = {kind: 1 for kind in KINDS}
+
+
+def fresh_weights():
+    return {kind: to_json(RansomwareModel(kind=kind).get_weights()) for kind in KINDS}
 
 
 @pytest.fixture
@@ -28,7 +33,8 @@ def test_full_run_trains_detects_and_saves(server, settings, clients):
     assert latest["run"]["status"] == "completed" and latest["progress"] is None
     assert [r["number"] for r in latest["run"]["rounds"]] == list(range(1, 9))
     assert set(latest["run"]["rounds"][-1]["alone"]) == set(CLIENTS)
-    assert latest["run"]["rounds"][-1]["federated"]["f1"] > 0.7
+    assert latest["run"]["rounds"][-1]["federated"]["activity"]["f1"] > 0.7
+    assert latest["run"]["rounds"][-1]["federated"]["files"]["f1"] > 0.6
 
     assert server.post("/api/clients/client_1/simulate", json={"attack": "rename_burst"}).status_code == 202
     for _ in range(8):
@@ -79,17 +85,17 @@ def test_simulation_needs_a_model(server, clients):
 def test_repeated_and_unrequested_updates_are_refused(server, clients, signed_in):
     server.post("/api/runs", json={"rounds": 2, "epochs": 1})
     clients[0].step()
-    body = {"client_id": "client_1", "run_id": 1, "round": 1, "examples": 1,
-            "weights": to_json(RansomwareModel().get_weights()), "baseline": ZERO}
+    body = {"client_id": "client_1", "run_id": 1, "round": 1, "examples": ONE_EACH,
+            "weights": fresh_weights(), "baseline": ZERO}
     assert signed_in.post("updates", json=body).status_code == 409
     assert signed_in.post("updates", json=body | {"round": 9}).status_code == 409
 
 
 def test_a_poisoned_update_is_left_out(server, clients, signed_in):
     server.post("/api/runs", json={"rounds": 1, "epochs": 1})
-    weights = to_json(RansomwareModel().get_weights())
-    weights[3] = [1e6]
-    body = {"client_id": "client_1", "run_id": 1, "round": 1, "examples": 1,
+    weights = fresh_weights()
+    weights["files"][3] = [1e6]
+    body = {"client_id": "client_1", "run_id": 1, "round": 1, "examples": ONE_EACH,
             "weights": weights, "baseline": ZERO}
     assert signed_in.post("updates", json=body).json()["accepted"] is False
     clients[1].step()
@@ -114,3 +120,28 @@ def test_a_run_cut_off_by_a_restart_is_marked_failed(settings):
     database.create_run(5, 1)
     database.initialize()
     assert database.latest_run()["status"] == "failed"
+
+
+def test_checking_a_file_needs_a_model(server):
+    assert server.post("/api/files/check", json={"kind": "safe"}).status_code == 409
+
+
+def test_a_trained_model_judges_unseen_files(server, clients):
+    server.post("/api/runs", json={"rounds": 8, "epochs": 1})
+    for _ in range(9):
+        for client in clients:
+            client.step()
+    for kind in ("ransomware", "safe", "other"):
+        result = server.post("/api/files/check", json={"kind": kind}).json()
+        assert 0 <= result["risk"] <= 1 and result["name"].endswith(".exe")
+        assert result["correct"] == (result["dangerous"] == (kind != "safe"))
+    assert server.post("/api/files/check", json={"kind": "virus"}).status_code == 422
+
+
+def test_an_old_database_is_kept_as_a_backup(settings):
+    import sqlite3
+    with sqlite3.connect(settings.database_file) as db:
+        db.execute("PRAGMA user_version = 1")
+    db.close()
+    Database(settings.database_file).initialize()
+    assert settings.database_file.with_name("test.db.v1.bak").is_file()

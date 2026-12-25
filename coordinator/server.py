@@ -7,13 +7,13 @@ import time
 from dataclasses import dataclass, field
 from threading import RLock
 
-import numpy as np
-
 from api.db import Database
 from coordinator.strategy import RejectedUpdate, federated_average, validate_update
 from shared.config import Settings
 from shared.metrics import evaluate
-from shared.model import RansomwareModel, Weights, to_json
+from shared.model import KINDS, RansomwareModel, Weights, to_json
+
+Bundle = dict[str, Weights]  # one set of weights for each model
 
 
 class CoordinatorError(Exception):
@@ -37,15 +37,15 @@ class Run:
     total_rounds: int
     epochs: int
     participants: set[str]
-    weights: Weights
+    weights: Bundle
     round: int = 1
     deadline: float = 0
     responded: set[str] = field(default_factory=set)
-    accepted: list[tuple[Weights, int]] = field(default_factory=list)
+    accepted: list[tuple[Bundle, dict[str, int]]] = field(default_factory=list)
 
 
 class Coordinator:
-    def __init__(self, database: Database, test_data: tuple[np.ndarray, np.ndarray],
+    def __init__(self, database: Database, test_data: dict[str, tuple],
                  settings: Settings, clock=time.monotonic):
         self._db = database
         self._test = test_data
@@ -57,9 +57,10 @@ class Coordinator:
         self._model = database.latest_model()
 
     # Called by clients
-    def register(self, client_id: str, profile: str, raw_bytes: int, windows: int) -> None:
+    def register(self, client_id: str, profile: str, raw_bytes: int, windows: int,
+                 files: int) -> None:
         with self._lock:
-            self._db.save_client(client_id, profile, raw_bytes, windows)
+            self._db.save_client(client_id, profile, raw_bytes, windows, files)
             self._clients[client_id] = ClientState(last_seen=self._clock())
 
     def heartbeat(self, client_id: str, risk: float | None) -> dict:
@@ -72,14 +73,14 @@ class Coordinator:
             run = self._run
             if run and client_id in run.participants and client_id not in run.responded:
                 return task | {"action": "train", "run_id": run.id, "round": run.round,
-                               "epochs": run.epochs, "weights": to_json(run.weights)}
+                               "epochs": run.epochs, "weights": _bundle_json(run.weights)}
             if client.pending_attack:
                 attack, client.pending_attack = client.pending_attack, None
                 return task | {"action": "simulate", "attack": attack}
             return task | {"action": "wait"}
 
-    def submit(self, client_id: str, run_id: int, round_number: int, weights: list,
-               examples: int, baseline: dict, bytes_sent: int) -> str | None:
+    def submit(self, client_id: str, run_id: int, round_number: int, weights: dict,
+               examples: dict, baseline: dict, bytes_sent: int) -> str | None:
         """Add a client's update to the round. Returns the reason if it is rejected."""
         with self._lock:
             self._client(client_id).last_seen = self._clock()
@@ -89,7 +90,9 @@ class Coordinator:
                 raise CoordinatorError("This update is late, repeated or was not requested")
             rejected = None
             try:
-                update = validate_update(weights, run.weights, self._settings.max_update_norm)
+                update = {kind: validate_update(weights.get(kind), run.weights[kind],
+                                                self._settings.max_update_norm, kind)
+                          for kind in KINDS}
                 run.accepted.append((update, examples))
             except RejectedUpdate as error:
                 rejected = str(error)
@@ -100,7 +103,7 @@ class Coordinator:
                 self._close_round()
             return rejected
 
-    def model(self) -> tuple[str, list]:
+    def model(self) -> tuple[str, dict]:
         with self._lock:
             if self._model is None:
                 raise CoordinatorError("No model has been trained yet")
@@ -124,7 +127,8 @@ class Coordinator:
                     f"Training needs at least {needed} machines online, and {len(participants)} are")
             run_id = self._db.create_run(rounds, epochs)
             self._run = Run(run_id, rounds, epochs, participants,
-                            RansomwareModel(seed=run_id).get_weights())
+                            {kind: RansomwareModel(seed=run_id, kind=kind).get_weights()
+                             for kind in KINDS})
             self._set_deadline()
             return run_id
 
@@ -182,14 +186,21 @@ class Coordinator:
                                                   f"usable updates and needs {needed}")
             self._run = None
             return
-        run.weights = federated_average(run.accepted)
-        metrics = evaluate(RansomwareModel(run.weights), *self._test)
-        self._db.save_round(run.id, run.round, metrics, to_json(run.weights))
+        run.weights = {kind: federated_average([(update[kind], counts[kind])
+                                                for update, counts in run.accepted])
+                       for kind in KINDS}
+        metrics = {kind: evaluate(RansomwareModel(run.weights[kind], kind=kind), *self._test[kind])
+                   for kind in KINDS}
+        self._db.save_round(run.id, run.round, metrics, _bundle_json(run.weights))
         if run.round == run.total_rounds:
             self._db.finish_run(run.id, "completed")
-            self._model = (f"{run.id}.{run.round}", to_json(run.weights))
+            self._model = (f"{run.id}.{run.round}", _bundle_json(run.weights))
             self._run = None
             return
         run.round += 1
         run.responded, run.accepted = set(), []
         self._set_deadline()
+
+
+def _bundle_json(weights: Bundle) -> dict:
+    return {kind: to_json(value) for kind, value in weights.items()}
