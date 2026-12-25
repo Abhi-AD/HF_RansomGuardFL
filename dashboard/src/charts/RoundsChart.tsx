@@ -9,7 +9,7 @@ export type Series = { id: string; values: (number | undefined)[] };
 type Props = { series: Series[]; totalRounds: number; label: string };
 
 const HEIGHT = 320;
-const EDGE = { top: 12, right: 14, bottom: 44, left: 44 };
+const EDGE = { top: 12, right: 18, bottom: 44, left: 48 };
 
 /** One line per learner over the training rounds. Hover or use the arrow keys to read a round. */
 export function RoundsChart({ series, totalRounds, label }: Props) {

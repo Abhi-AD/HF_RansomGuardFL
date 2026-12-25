@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { startTraining, type Run } from "./api";
+import { AttackPopup } from "./components/AttackPopup";
 import { FileCheck } from "./components/FileCheck";
 import { Guard } from "./components/Guard";
 import { Learning } from "./components/Learning";
@@ -119,6 +120,7 @@ export function App() {
         <FileCheck ready={ready} act={act} />
         <Monitor machines={machines} history={history} alerts={snapshot?.alerts ?? []} ready={ready} act={act} />
       </main>
+      {snapshot && <AttackPopup alerts={snapshot.alerts} act={act} />}
       <footer>A demonstration. It does not yet protect real computers.</footer>
     </>
   );

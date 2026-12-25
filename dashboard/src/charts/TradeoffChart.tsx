@@ -9,17 +9,21 @@ type Box = { left: number; right: number; top: number; bottom: number };
 type Label = { x: number; y: number; anchor: "start" | "end" | "middle"; left: number };
 
 const HEIGHT = 320;
-const EDGE = { top: 16, right: 14, bottom: 44, left: 44 };
+const EDGE = { top: 16, right: 18, bottom: 44, left: 48 };
 
 const overlaps = (a: Box, b: Box) =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/** "Developer computer" becomes "Developer" where there is little room. */
+const shortName = (id: string, width: number) =>
+  width < 340 ? learnerName(id).replace(" computer", "").replace("File server", "Server") : learnerName(id);
 
 /** Puts each name beside its dot, on the first side with clear space. */
 function placeLabels(dots: { id: string; x: number; y: number }[], width: number): Record<string, Label> {
   const taken: Box[] = dots.map(({ x, y }) => ({ left: x - 9, right: x + 9, top: y - 9, bottom: y + 9 }));
   const labels: Record<string, Label> = {};
   for (const { id, x, y } of dots) {
-    const size = learnerName(id).length * 7.6;
+    const size = shortName(id, width).length * 7.6;
     const box = (label: Label): Box =>
       ({ left: label.left, right: label.left + size, top: label.y - 9, bottom: label.y + 9 });
     const sides: Label[] = [
@@ -30,9 +34,12 @@ function placeLabels(dots: { id: string; x: number; y: number }[], width: number
       { x: x + 8, y: y + 19, anchor: "start", left: x + 8 },
       { x: x + 8, y: y - 19, anchor: "start", left: x + 8 },
     ];
+    // On a small phone the name may not fit beside its dot, so it moves up or down but stays in view.
+    const left = Math.max(EDGE.left, Math.min(x - size / 2, width - size));
+    for (const shift of [21, -21, 30, -30, 40, -40, 52, -52]) sides.push({ x: left, y: y + shift, anchor: "start", left });
     const chosen = sides.find((side) => side.left >= EDGE.left && side.left + size <= width
       && side.y > 8 && side.y < HEIGHT - EDGE.bottom - 6
-      && !taken.some((other) => overlaps(box(side), other))) ?? sides[0]!;
+      && !taken.some((other) => overlaps(box(side), other))) ?? sides.at(-1)!;
     taken.push(box(chosen));
     labels[id] = chosen;
   }
@@ -76,7 +83,7 @@ export function TradeoffChart({ points, label }: { points: Point[]; label: strin
                 <circle cx={x(flagged)} cy={y(caught)} r="16" fill="transparent" />
                 <circle className="dot" cx={x(flagged)} cy={y(caught)} r={id === TOGETHER ? 9 : 6} />
                 <text className={id === TOGETHER ? "name lead" : "name"} x={name.x} y={name.y} dy="0.35em"
-                  textAnchor={name.anchor}>{learnerName(id)}</text>
+                  textAnchor={name.anchor}>{shortName(id, width)}</text>
               </g>
             );
           })}

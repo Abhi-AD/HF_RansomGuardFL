@@ -35,7 +35,7 @@ export function RangeChart({ groups, label }: { groups: TargetRange[]; label: st
               <text className="tick" x={x(tick)} y={base + 18} textAnchor="middle">{compact(tick)}</text>
             </g>
           ))}
-          <text className="tick" x={EDGE.left + plotWidth / 2} y={height - 4} textAnchor="middle">Value in each file, growing by powers of ten</text>
+          <text className="tick" x={EDGE.left + plotWidth / 2} y={height - 4} textAnchor="middle">{plotWidth < 280 ? "Value in each file" : "Value in each file, growing by powers of ten"}</text>
           {groups.map(({ target, percentiles }, i) => {
             const y = EDGE.top + (i + 0.5) * ROW;
             const [low, q1, median, q3, high] = percentiles ?? [];

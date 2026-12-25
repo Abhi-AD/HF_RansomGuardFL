@@ -46,7 +46,8 @@ mark { position: relative; z-index: -1; color: var(--green); background: var(--w
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; }
 
 /* Page */
-.wrap, main, footer { width: min(100% - 40px, 1200px); margin-inline: auto; }
+/* The side gap grows where a phone's notch would cover the page. */
+.wrap, main, footer { --gap: max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); width: min(100% - 2 * var(--gap), var(--page, 1200px)); margin-inline: auto; }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 96px; padding-bottom: 96px; }
 section { scroll-margin-top: 88px; }
 footer { padding-block: 24px; border-top: 1px solid var(--line); color: var(--quiet); }
@@ -103,6 +104,7 @@ progress::-moz-progress-bar { background: var(--green); }
 .offline .screen { stroke: currentColor; }
 
 /* Controls */
+.button { display: inline-flex; align-items: center; justify-content: center; }
 button, .button {
   font: inherit; color: var(--ink); min-height: 40px; padding: 8px 16px; background: transparent;
   border: 1px solid var(--control); border-radius: 9999px; cursor: pointer; text-decoration: none;
@@ -217,9 +219,34 @@ select { font: inherit; color: var(--ink); background: var(--surface); min-heigh
 .state { display: flex; align-items: center; gap: 6px; font-weight: 500; }
 .state.off { color: var(--quiet); }
 
-.alerts { margin-top: 16px; }
+.alerts { margin-top: 16px; scroll-margin-top: 80px; }
 .alerts li { display: grid; grid-template-columns: 13em minmax(0, 1fr) auto; align-items: center; gap: 4px 24px; padding-block: 12px; border-top: 1px solid var(--line); min-height: 71px; }
 .alerts ul { margin: 16px 0 -12px; }
+
+/* Attack popup: a corner card on wide screens, a sheet at the bottom on phones */
+.popup-area { position: fixed; z-index: 3; top: 80px; right: max(20px, env(safe-area-inset-right)); width: min(400px, 100% - 40px); }
+.popup {
+  display: grid; gap: 16px; padding: 20px; overflow-y: auto; overscroll-behavior: contain; max-height: calc(100dvh - 100px);
+  background: var(--raised); border: 1px solid var(--bad); border-radius: 16px; box-shadow: 0 12px 45px rgb(0 0 0 / 0.75);
+  animation: arrive 0.25s ease-out;
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(-12px); } }
+.popup-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.popup-head h2 { font-size: 1.25rem; font-weight: 500; letter-spacing: -0.01em; }
+.popup-head p { color: var(--quiet); }
+.popup-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #3a1512; color: var(--bad); font-size: 1.5rem; --surface: #3a1512; }
+.close { width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; border-color: transparent; align-self: start; margin: -8px -8px 0 0; }
+.close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.popup-risk p { display: flex; justify-content: space-between; gap: 12px; }
+.popup-meter { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--edge); overflow: hidden; }
+.popup-meter i { display: block; height: 100%; background: var(--bad); }
+.popup ul { display: grid; gap: 6px; }
+.popup li { padding-left: 16px; position: relative; }
+.popup li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); }
+.popup-actions { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; bottom: -20px; margin-bottom: -20px; padding-bottom: 20px; background: var(--raised); }
+.popup-actions > * { flex: 1 1 130px; text-align: center; }
+button.solid { background: var(--ink); border-color: var(--ink); color: var(--canvas); font-weight: 500; }
+button.solid:hover:not(:disabled) { background: #fff; }
 
 @media (max-width: 960px) {
   .charts, .charts.even, .charts.data, .tables, .monitors { grid-template-columns: minmax(0, 1fr); }
@@ -235,18 +262,47 @@ select { font: inherit; color: var(--ink); background: var(--surface); min-heigh
   .topbar { position: static; }
   .topbar .wrap { grid-template-columns: auto 1fr; padding-top: 12px; }
   nav { grid-row: 2; grid-column: 1 / 3; margin-left: -12px; }
+  .popup-area { top: auto; right: 0; bottom: 0; width: 100%; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
+  .popup { max-height: calc(100dvh - 40px); }
+  @keyframes arrive { from { opacity: 0; transform: translateY(24px); } }
   .intro { padding-block: 40px 88px; }
   .guard { width: 104px; right: 24px; }
   .card, .preview > .network { padding: 16px; }
   .preview > .figures { padding: 0 16px; }
   .network ul { gap: 8px; }
   .device { width: 56px; }
-  button, .button, .choice span, select { min-height: 44px; }
   .progress { margin-left: 0; }
   .alerts li { grid-template-columns: minmax(0, 1fr) auto; }
   .alerts li > :nth-child(2) { grid-column: 1; grid-row: 2; }
   .alerts li > :last-child { grid-column: 2; grid-row: 1 / 3; }
   th, td { padding-inline: 4px; font-size: 0.75rem; }
+}
+@media (max-width: 359px) {
+  nav { justify-content: space-between; margin-left: 0; }
+  nav a { padding: 0; white-space: nowrap; }
+}
+/* Fingers need bigger targets than a mouse pointer. */
+@media (max-width: 1024px), (pointer: coarse) {
+  button, .button, .choice span, select, summary { min-height: 44px; }
+}
+/* A phone on its side: height is scarce, so nothing stays pinned but the popup. */
+@media (max-height: 500px) {
+  .topbar { position: static; }
+  section, .alerts { scroll-margin-top: 12px; }
+  .popup-area { top: 12px; bottom: auto; }
+  .popup { gap: 10px; padding: 16px; max-height: calc(100dvh - 24px); }
+  .popup-actions { bottom: -16px; margin-bottom: -16px; padding-bottom: 16px; }
+}
+/* Large monitors and TVs */
+@media (min-width: 1920px) {
+  :root { font-size: 18px; --page: 1440px; }
+  .popup-area { width: 460px; }
+  .tick { font-size: 13px; }
+  .name { font-size: 14px; }
+}
+@media (min-width: 2400px) {
+  :root { font-size: 21px; --page: 1720px; }
+  .popup-area { width: 520px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
