@@ -4,6 +4,8 @@ import pytest
 
 from api.db import Database
 from client.fl_client import FederatedClient
+from shared.config import ROOT
+from shared.ml1 import ResearchModel, read_table
 from shared.model import KINDS, RansomwareModel, to_json
 from simulator.generate import CLIENTS
 
@@ -229,3 +231,15 @@ def test_an_uploaded_sample_gets_a_report(server, clients):
 
     for bad in ("", "hello", "md5,sha1\nabc,def\n"):
         assert server.post("/api/files/report", json={"csv": bad}).status_code == 422
+
+
+def test_the_research_results_and_second_opinion(server):
+    report = server.get("/api/research")
+    assert report.status_code == 404  # this test's results folder is empty
+    saved = ROOT / "ML" / "results"
+    model = ResearchModel(saved)
+    header, rows = read_table(saved / "features.csv")
+    _, target = read_table(saved / "target.csv")
+    verdicts = [model.judge(dict(zip(header, row)))["dangerous"] == (kind[0] != "Benign")
+                for row, kind in zip(rows[::50], target[::50])]
+    assert sum(verdicts) / len(verdicts) > 0.95

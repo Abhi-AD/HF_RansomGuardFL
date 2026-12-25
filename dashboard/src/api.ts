@@ -47,7 +47,11 @@ export type Alert = {
 
 export type FileKind = "ransomware" | "safe" | "other";
 
+/** What the research model from the notebooks says about the same file. */
+export type SecondOpinion = { risk: number; dangerous: boolean; learned_from_it: boolean };
+
 export type FileResult = {
+  second: SecondOpinion | null;
   name: string;
   dangerous: boolean;
   risk: number;
@@ -129,9 +133,32 @@ export type FileReportData = {
   dangerous: boolean;
   risk: number;
   actual: string | null;
+  second: SecondOpinion | null;
   reasons: { label: string; value: number; typical: number }[];
   behaviour: { label: string; value: number; typical: number }[];
 };
+
+export type Scores = { accuracy: number; precision: number; recall: number; f1: number };
+export type Tested = Scores & {
+  files: number;
+  auc: number;
+  confusion: { tn: number; fp: number; fn: number; tp: number };
+};
+export type Research = {
+  setup: {
+    clients: number; rounds: number; local_epochs: number; features: number;
+    layers: number[]; train_files: number; test_files: number;
+  };
+  federated: Tested;
+  new_programs: Tested;
+  repeated_test_files: number;
+  verdict_features: string[];
+  kinds: { name: string; files: number; flagged: number }[];
+  roc: [number, number][];
+  rounds: (Scores & { round: number; loss: number; auc: number })[];
+  others: (Scores & { name: string })[];
+};
+export const getResearch = () => request<Research>("/research");
 
 export const sampleUrl = (kind: FileKind) => `/api/files/sample/${kind}`;
 export const uploadReport = (csv: string) => request<FileReportData>("/files/report", "POST", { csv });

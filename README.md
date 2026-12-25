@@ -79,6 +79,25 @@ Tested on data not used for training.
 
 The claim to make is that sharing gives **broader protection**. The office computer alone catches more ransomware, but misses more than a third of all malware.
 
+## The research model
+
+`ML/src/04_federated_learning.ipynb` trains a second, larger federated model (68 → 128 → 64 → 1, three clients, five FedAvg rounds) on `features.csv`. The **Research** page shows its results, and **Check a file** shows its verdict as a second opinion.
+
+| Test files | Accuracy | Malware caught | Alarms that were real |
+|---|---|---|---|
+| All 4,351, as the notebook reports | 98.3% | 99.0% | 97.5% |
+| The 2,436 whose program it never saw | 97.7% | 98.5% | 96.8% |
+
+Do not compare these with the live results above. 1,915 of its test files are programs that also appear in its training files, its inputs include the sandbox's own verdicts (`processes_malicious`, `files_malicious` and two more), and each client saw every kind of malware in equal numbers. The live models avoid all three.
+
+After running the notebooks again, refresh what the app reads:
+
+```
+python ML/src/06_export_dashboard.py
+```
+
+The app does not need PyTorch and never loads a `.pkl` file: the export reads the saved weights with a loader that accepts only tensors, rebuilds the preprocessing, and stops if it cannot reproduce the notebook's accuracy.
+
 ## Run it (Windows, Command Prompt)
 
 Needs Python 3.10+ and Node.js 22.12+.
@@ -109,7 +128,7 @@ Run the tests with `python -m pytest`. Repeat the results with `python -m experi
 | `dashboard/` | React and TypeScript screen |
 | `experiments/` | Shared-versus-alone comparisons |
 | `tests/` | Automated tests |
-| `ML/` | Research notebooks and dataset. The app reads only the CSV and does not load the `.pkl` models |
+| `ML/` | Research notebooks, dataset and results. The app reads the CSV files and the exported `ml1_*` files |
 | `docs/SETUP.md` | Longer setup notes |
 
 ## Limits

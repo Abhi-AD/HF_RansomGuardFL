@@ -13,10 +13,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from api.db import Database
-from api.routes import alerts, clients, dataset, federated, files, rounds
+from api.routes import alerts, clients, dataset, federated, files, research, rounds
 from client.features import extract, load_dataset
 from coordinator.server import Coordinator, CoordinatorError, UnknownClient
 from shared.config import ROOT, Settings, get_settings
+from shared.ml1 import MODEL_FILE, ResearchModel
 from shared.dataset import check_files, held_out_files, held_out_rows
 from shared.schema import scale
 from simulator.generate import check_windows
@@ -39,7 +40,9 @@ def create_app(settings: Settings) -> FastAPI:
                          np.array([label for label, _ in windows])),
             "files": check_files(settings.dataset_file),
         }
-        app.state.scanner = files.Scanner(held_out_rows(settings.dataset_file))
+        saved = settings.results_folder / MODEL_FILE
+        app.state.scanner = files.Scanner(held_out_rows(settings.dataset_file),
+                                          ResearchModel(settings.results_folder) if saved.is_file() else None)
         app.state.settings = settings
         app.state.database = database
         app.state.coordinator = Coordinator(database, test_data, check_data, settings)
@@ -55,7 +58,7 @@ def create_app(settings: Settings) -> FastAPI:
         status = 404 if isinstance(error, UnknownClient) else 409
         return JSONResponse({"detail": str(error)}, status)
 
-    for module in (federated, clients, rounds, alerts, files, dataset):
+    for module in (federated, clients, rounds, alerts, files, dataset, research):
         app.include_router(module.router)
     if DASHBOARD.is_dir():
         app.mount("/", StaticFiles(directory=DASHBOARD, html=True), name="dashboard")

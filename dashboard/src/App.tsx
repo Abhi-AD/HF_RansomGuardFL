@@ -7,6 +7,7 @@ import { Learning } from "./components/Learning";
 import { Monitor } from "./components/Monitor";
 import { Network } from "./components/Network";
 import { Overview } from "./components/Overview";
+import { Research } from "./components/Research";
 import { TrainingData } from "./components/TrainingData";
 import { percent } from "./format";
 import { PAGES, useRoute } from "./useRoute";
@@ -125,6 +126,7 @@ export function App() {
         </ul>
         </>}
         {page === "overview" && <Overview machines={machines} alerts={snapshot?.alerts ?? []} ready={ready} />}
+        {page === "research" && <Research connected={connected} />}
         {page === "data" && <TrainingData connected={connected} />}
         {page === "learning" && <Learning run={run} learners={machines.map((m) => m.id)} />}
         {page === "check" && <FileCheck machines={machines} ready={ready} act={act} />}

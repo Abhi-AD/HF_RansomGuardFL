@@ -22,7 +22,8 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 2. On **Data**, under **What the training data looks like**, pick a feature and compare its values between the targets.
 3. On **Learning**, under **Is learning together better than learning alone?**, compare the lines, then switch to the activity monitor.
 4. On **Check a file**, under **Check a file it has never seen**, try a ransomware file and a safe one, then **Check 10 mixed files**. To show the report, download a ransomware sample, upload it, and use **Simulate the attack and watch**.
-5. On **Live monitor**, under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds. The incident log is on the same **Live monitor** page. Then open **Overview**: the status and the floor plan. Its locations are examples, not real ones.
+5. On **Research**, show the notebook model's results, then read **How far to trust these figures** aloud before anyone asks.
+6. On **Live monitor**, under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds. The incident log is on the same **Live monitor** page. Then open **Overview**: the status and the floor plan. Its locations are examples, not real ones.
 
 ## The two models
 | Model | Judges | Trained on |
@@ -32,7 +33,7 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 
 Both are trained in the same rounds. The dataset is split by file hash, so no file is in both training and testing. Each machine gets safe files and one kind of attack. Sandbox verdict columns such as `processes_malicious` are never used, because they nearly give the answer away (`shared/filefeatures.py`).
 
-The notebooks in `ML/` are research only. The app trains on `ML/Dataset/ransom.csv` and does not load `ML/models/*.pkl`. The dashboard also shows `ML/results/features.csv` and `target.csv`, which `02_preprocessing.ipynb` prepares from that dataset.
+The live models train on `ML/Dataset/ransom.csv`. The **Research** page and the second opinion on **Check a file** use the model from notebook 04, exported by `python ML/src/06_export_dashboard.py`. The app does not load `ML/models/*.pkl`. The dashboard also shows `ML/results/features.csv` and `target.csv`, which `02_preprocessing.ipynb` prepares from that dataset.
 
 ## Database
 The tables are defined in `api/db.py` and created on first start.

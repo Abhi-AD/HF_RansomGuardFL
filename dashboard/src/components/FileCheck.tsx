@@ -2,6 +2,7 @@ import { useState } from "react";
 import { checkFile, type FileKind, type FileResult, type Machine } from "../api";
 import { isSafe, VerdictChart } from "../charts/VerdictChart";
 import { FileReport } from "./FileReport";
+import { SecondOpinion } from "./SecondOpinion";
 
 const CHOICES: [FileKind, string][] = [
   ["ransomware", "Ransomware file"],
@@ -80,6 +81,7 @@ function Verdict({ result }: { result: FileResult }) {
         It really was {isSafe(result) ? "a safe program" : result.actual === "RAT" ? "a remote-access trojan" : result.actual.toLowerCase()}.{" "}
         <strong>{correct ? "The model was right." : "The model got this one wrong."}</strong>
       </p>
+      {result.second && <SecondOpinion opinion={result.second} />}
       {reasons.length > 0 && (
         <div className="reasons">
           <h3>What raised the score</h3>

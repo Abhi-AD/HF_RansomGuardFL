@@ -228,6 +228,22 @@ tbody th { font-weight: 500; }
 .search-select li[aria-selected="true"] { color: var(--green); font-weight: 500; }
 .search-select .options p { padding: 6px 10px 2px; font-size: 0.8125rem; }
 
+/* Research results */
+.honest { margin-top: 16px; border-color: var(--control); }
+.honest ul { margin: 8px 0; padding-left: 20px; }
+.guess { stroke: var(--control); stroke-dasharray: 4 4; }
+.roc { color: var(--green); }
+.matrix thead th:not(:first-child) { text-align: center; }
+.matrix td { text-align: center; border: 2px solid var(--surface); padding: 16px 8px; vertical-align: middle; }
+.matrix td strong { display: block; font-size: 1.5rem; font-weight: 500; }
+.matrix td span { color: var(--quiet); }
+.matrix .right { background: var(--wash); }
+.matrix .wrong { background: var(--raised); }
+.compare { margin-top: 16px; }
+.compare .picked { background: var(--wash); }
+.second { margin-top: 16px; padding: 12px; border: 1px solid var(--edge); border-radius: 6px; }
+.second .quiet { display: block; }
+
 /* Checking a file */
 .placeholder { display: grid; place-items: center; min-height: 304px; text-align: center; color: var(--quiet); }
 .verdict { display: grid; gap: 4px; overflow-wrap: anywhere; }

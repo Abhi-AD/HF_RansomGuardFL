@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from api.dependencies import CoordinatorDep
 from api.routes.federated import limit_body
 from shared.filefeatures import BEHAVIOUR, FLAGS, NUMERIC, encode, values
+from shared.ml1 import ResearchModel
 from shared.model import RansomwareModel, from_json
 
 router = APIRouter(prefix="/api/files", tags=["files"])
@@ -27,7 +28,8 @@ SAMPLE_COLUMNS = ("md5", "sha1", "file_extension", *dict.fromkeys((*NUMERIC, *(c
 
 
 class Scanner:
-    def __init__(self, rows: list[dict]):
+    def __init__(self, rows: list[dict], research: ResearchModel | None = None):
+        self._research = research
         self._pools = {
             "ransomware": [r for r in rows if r["Category"] == "Ransomware"],
             "safe": [r for r in rows if r["Category"] == "Benign"],
@@ -61,6 +63,7 @@ class Scanner:
             "risk": risk,
             # None when the file is not one of the test files
             "actual": known and ("Safe program" if known["Category"] == "Benign" else known["Category"]),
+            "second": self._second(known),
             "reasons": self._reasons(model, raw, risk) if dangerous else [],
             "behaviour": [{"label": label, "value": raw[NUMERIC.index(name)],
                            "typical": self._typical[NUMERIC.index(name)]}
@@ -79,8 +82,13 @@ class Scanner:
             "risk": risk,
             "actual": "Safe program" if row["Category"] == "Benign" else row["Category"],
             "correct": dangerous == (row["Category"] != "Benign"),
+            "second": self._second(row),
             "reasons": self._reasons(model, raw, risk) if dangerous else [],
         }
+
+    def _second(self, record: dict | None) -> dict | None:
+        """The research model's view. It needs the dataset's full record of the file."""
+        return self._research.judge(record) if self._research and record else None
 
     def _reasons(self, model: RansomwareModel, raw: np.ndarray, risk: float) -> list[dict]:
         """Recorded actions that raised the score most.

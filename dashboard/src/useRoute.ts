@@ -5,6 +5,7 @@ export const PAGES = [
   ["overview", "Overview", "Is anything wrong, and where?"],
   ["monitor", "Live monitor", "Simulate an attack and read the incident log."],
   ["learning", "Learning", "Is learning together better than learning alone?"],
+  ["research", "Research", "The federated model from our ML notebooks, and how far to trust it."],
   ["data", "Data", "What the file scanner learned from."],
   ["check", "Check a file", "Ask the shared model about a program."],
 ] as const;

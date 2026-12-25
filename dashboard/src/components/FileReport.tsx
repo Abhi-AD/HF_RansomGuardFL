@@ -3,6 +3,7 @@ import { sampleUrl, simulateAttack, uploadReport, type FileReportData, type Mach
 import { computerName, percent } from "../format";
 import { Choice } from "./Choice";
 import { StatusIcon } from "./FileCheck";
+import { SecondOpinion } from "./SecondOpinion";
 
 const MAX_BYTES = 90_000;
 
@@ -77,6 +78,8 @@ function Report({ name, data, machines, act }: { name: string; data: FileReportD
         <div><dt>The dataset records it as</dt><dd>{actual ?? "Not one of our test files"}</dd></div>
         {right !== null && <div><dt>Was the model right?</dt><dd>{right ? "Yes" : "No, it got this one wrong"}</dd></div>}
       </dl>
+
+      {data.second && <SecondOpinion opinion={data.second} />}
 
       <h4>What to do</h4>
       <p>{dangerous
