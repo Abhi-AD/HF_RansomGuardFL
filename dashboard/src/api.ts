@@ -1,0 +1,74 @@
+export type Metrics = {
+  precision: number;
+  recall: number;
+  f1: number;
+  false_positive_rate: number;
+};
+
+export type Machine = {
+  id: string;
+  profile: string;
+  raw_bytes: number;
+  windows: number;
+  bytes_sent: number;
+  online: boolean;
+  risk: number | null;
+  suspicious: boolean;
+};
+
+export type Round = {
+  number: number;
+  federated: Metrics;
+  alone: Record<string, Metrics>;
+  rejected: Record<string, string>;
+};
+
+export type Run = {
+  id: number;
+  total_rounds: number;
+  status: "running" | "completed" | "failed";
+  message: string | null;
+  rounds: Round[];
+};
+
+export type Alert = {
+  id: number;
+  client_id: string;
+  risk: number;
+  reasons: { feature: string; value: number }[];
+  simulated: boolean;
+  reviewed: boolean;
+  created_at: string;
+};
+
+export type Snapshot = { machines: Machine[]; run: Run | null; alerts: Alert[] };
+
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    const error: { detail?: unknown } | null = await response.json().catch(() => null);
+    throw new Error(
+      typeof error?.detail === "string" ? error.detail : `The server returned ${response.status}`,
+    );
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export async function getSnapshot(): Promise<Snapshot> {
+  const [machines, latest, alerts] = await Promise.all([
+    request<Machine[]>("/clients"),
+    request<{ run: Run | null }>("/runs/latest"),
+    request<Alert[]>("/alerts"),
+  ]);
+  return { machines, run: latest.run, alerts };
+}
+
+export const startTraining = (rounds: number) => request("/runs", "POST", { rounds });
+export const simulateAttack = (id: string, attack: string) =>
+  request(`/clients/${id}/simulate`, "POST", { attack });
+export const reviewAlert = (id: number) => request(`/alerts/${id}`, "PATCH", { reviewed: true });

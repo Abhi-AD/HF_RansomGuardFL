@@ -25,9 +25,12 @@ venv/
 # Dashboard
 node_modules/
 dashboard/dist/
+*.tsbuildinfo
 
 # Local databases and trained models
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
 *.pt
 *.pth

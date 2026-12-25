@@ -7,8 +7,14 @@ name = "ransomguard-fl"
 version = "0.1.0"
 description = "Collaborative ransomware detection using federated learning"
 requires-python = ">=3.10"
-# Add dependencies here as each service is built.
-dependencies = []
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
 
 [tool.setuptools.packages.find]
 include = ["shared*", "client*", "coordinator*", "api*", "simulator*", "experiments*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

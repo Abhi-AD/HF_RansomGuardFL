@@ -1,0 +1,116 @@
+import json
+
+import pytest
+
+from api.db import Database
+from client.fl_client import FederatedClient
+from shared.model import RansomwareModel, to_json
+from simulator.generate import CLIENTS
+
+ZERO = {"precision": 0, "recall": 0, "f1": 0, "false_positive_rate": 0}
+
+
+@pytest.fixture
+def clients(settings, signed_in):
+    clients = [FederatedClient(client_id, settings, signed_in) for client_id in CLIENTS]
+    for client in clients:
+        client.register()
+    return clients
+
+
+def test_full_run_trains_detects_and_saves(server, settings, clients):
+    assert server.post("/api/runs", json={"rounds": 8, "epochs": 5}).status_code == 201
+    for _ in range(9):
+        for client in clients:
+            client.step()
+
+    latest = server.get("/api/runs/latest").json()
+    assert latest["run"]["status"] == "completed" and latest["progress"] is None
+    assert [r["number"] for r in latest["run"]["rounds"]] == list(range(1, 9))
+    assert set(latest["run"]["rounds"][-1]["alone"]) == set(CLIENTS)
+    assert latest["run"]["rounds"][-1]["federated"]["f1"] > 0.7
+
+    assert server.post("/api/clients/client_1/simulate", json={"attack": "rename_burst"}).status_code == 202
+    for _ in range(8):
+        clients[0].step()
+    alert = next(a for a in server.get("/api/alerts").json() if a["simulated"])
+    assert alert["client_id"] == "client_1" and alert["reasons"] and not alert["reviewed"]
+    assert server.patch(f"/api/alerts/{alert['id']}", json={}).status_code == 204
+    assert all(a["reviewed"] for a in server.get("/api/alerts").json() if a["id"] == alert["id"])
+
+    # Everything is still there after a restart.
+    reopened = Database(settings.database_file)
+    reopened.initialize()
+    assert reopened.latest_run()["status"] == "completed"
+    assert reopened.latest_model()[0] == "1.8"
+
+
+def test_only_weights_and_metrics_leave_the_client(server, clients, signed_in, monkeypatch):
+    sent = []
+    original = signed_in.post
+    monkeypatch.setattr(signed_in, "post", lambda path, json: sent.append(json) or original(path, json=json))
+    server.post("/api/runs", json={"rounds": 1, "epochs": 1})
+    clients[0].step()
+    update = next(body for body in sent if "weights" in body)
+    assert set(update) == {"client_id", "run_id", "round", "examples", "weights", "baseline"}
+    assert not any(text in json.dumps(sent) for text in ("C:/", ".docx", ".exe"))
+
+
+def test_clients_need_the_token(server):
+    body = {"client_id": "client_1", "profile": "office", "raw_bytes": 1, "windows": 1}
+    assert server.post("/api/federated/register", json=body).status_code == 401
+    wrong = {"Authorization": "Bearer wrong"}
+    assert server.post("/api/federated/register", json=body, headers=wrong).status_code == 401
+
+
+def test_requests_under_another_host_name_are_refused(server):
+    assert server.get("/api/clients", headers={"Host": "evil.example"}).status_code == 400
+
+
+def test_training_needs_enough_machines(server):
+    response = server.post("/api/runs", json={})
+    assert response.status_code == 409 and "at least 2" in response.json()["detail"]
+
+
+def test_simulation_needs_a_model(server, clients):
+    assert server.post("/api/clients/client_1/simulate", json={"attack": "in_place"}).status_code == 409
+
+
+def test_repeated_and_unrequested_updates_are_refused(server, clients, signed_in):
+    server.post("/api/runs", json={"rounds": 2, "epochs": 1})
+    clients[0].step()
+    body = {"client_id": "client_1", "run_id": 1, "round": 1, "examples": 1,
+            "weights": to_json(RansomwareModel().get_weights()), "baseline": ZERO}
+    assert signed_in.post("updates", json=body).status_code == 409
+    assert signed_in.post("updates", json=body | {"round": 9}).status_code == 409
+
+
+def test_a_poisoned_update_is_left_out(server, clients, signed_in):
+    server.post("/api/runs", json={"rounds": 1, "epochs": 1})
+    weights = to_json(RansomwareModel().get_weights())
+    weights[3] = [1e6]
+    body = {"client_id": "client_1", "run_id": 1, "round": 1, "examples": 1,
+            "weights": weights, "baseline": ZERO}
+    assert signed_in.post("updates", json=body).json()["accepted"] is False
+    clients[1].step()
+    clients[2].step()
+    run = server.get("/api/runs/latest").json()["run"]
+    assert run["status"] == "completed" and "client_1" in run["rounds"][0]["rejected"]
+
+
+def test_an_offline_client_does_not_block_training(server, clients):
+    coordinator = server.app.state.coordinator
+    server.post("/api/runs", json={"rounds": 1, "epochs": 1})
+    clients[0].step()
+    clients[1].step()
+    late = coordinator._clock() + 1000
+    coordinator._clock = lambda: late
+    assert server.get("/api/runs/latest").json()["run"]["status"] == "completed"
+
+
+def test_a_run_cut_off_by_a_restart_is_marked_failed(settings):
+    database = Database(settings.database_file)
+    database.initialize()
+    database.create_run(5, 1)
+    database.initialize()
+    assert database.latest_run()["status"] == "failed"
