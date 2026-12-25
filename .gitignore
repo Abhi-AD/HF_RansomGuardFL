@@ -31,6 +31,7 @@ dashboard/dist/
 *.db
 *.db-wal
 *.db-shm
+*.bak
 *.sqlite3
 *.pt
 *.pth
