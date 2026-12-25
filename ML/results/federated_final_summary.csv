@@ -1,0 +1,2 @@
+Model,Clients,Federated Rounds,Local Epochs,Features,Training Samples,Testing Samples,Accuracy,Precision,Recall,F1 Score,ROC-AUC
+RansomGuard Federated Neural Network,3,5,2,68,17401,4351,0.982532751091703,0.9751018560434586,0.9903448275862069,0.9826642335766423,0.9948807259972955
