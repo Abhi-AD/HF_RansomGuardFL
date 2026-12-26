@@ -5,7 +5,8 @@ import { Choice } from "./Choice";
 import { StatusIcon } from "./FileCheck";
 import { SecondOpinion } from "./SecondOpinion";
 
-const MAX_BYTES = 90_000;
+const MAX_BYTES = 25 * 1024 * 1024; // large enough to read the whole dataset and say why it is refused
+const MAX_REPORT = 90_000; // a report describes one program; the server accepts no more
 
 type Props = { machines: Machine[]; ready: boolean; act: (action: () => Promise<unknown>) => Promise<void> };
 
@@ -22,13 +23,30 @@ export function FileReport({ machines, ready, act }: Props) {
     if (!chosen) return;
     setFile(null);
     // Refused here, so that a program picked by mistake is never read or sent.
-    if (!chosen.name.toLowerCase().endsWith(".csv") || chosen.size > MAX_BYTES) {
-      setProblem("Choose a sample report (a small .csv file). Never upload a real program or real malware.");
+    if (!chosen.name.toLowerCase().endsWith(".csv")) {
+      setProblem("Choose a sample report (a .csv file). Never upload a real program or real malware.");
+      return;
+    }
+    if (chosen.size > MAX_BYTES) {
+      setProblem(`${chosen.name} is larger than 25 MB. Choose a report about one program.`);
       return;
     }
     setProblem(null);
     setBusy(true);
-    await act(async () => setFile({ name: chosen.name, data: await uploadReport(await chosen.text()) }));
+    const text = await chosen.text();
+    // Checked here, so that a whole dataset is never sent to the server.
+    const records = text.split(/\r?\n/).filter((line) => line.trim()).length - 1;
+    if (records > 1 || chosen.size > MAX_REPORT) {
+      setProblem(
+        records > 1
+          ? `${chosen.name} has ${records.toLocaleString()} records, so it looks like a whole dataset. ` +
+              "Upload a report about one program, such as the Ransomware sample above."
+          : `${chosen.name} is too large to be a report about one program.`,
+      );
+      setBusy(false);
+      return;
+    }
+    await act(async () => setFile({ name: chosen.name, data: await uploadReport(text) }));
     setBusy(false);
   };
 

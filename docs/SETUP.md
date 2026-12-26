@@ -23,7 +23,7 @@ On macOS or Linux, use `source .venv/bin/activate` for the second line.
 3. On **Learning**, under **Is learning together better than learning alone?**, compare the lines, then switch to the activity monitor.
 4. On **Check a file**, under **Check a file it has never seen**, try a ransomware file and a safe one, then **Check 10 mixed files**. To show the report, download a ransomware sample, upload it, and use **Simulate the attack and watch**.
 5. On **Research**, show the notebook model's results, then read **How far to trust these figures** aloud before anyone asks.
-6. On **Live monitor**, under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds. The incident log is on the same **Live monitor** page. Then open **Overview**: the status and the floor plan. Its locations are examples, not real ones.
+6. On **Live monitor**, under **Watch the computers live**, pick an attack and simulate it. An alert appears within about 10 seconds. The status at the top and the incident log are on the same **Live monitor** page. Then open **History**: when the attacks happened and where. Its locations are examples, not real ones.
 
 ## The two models
 | Model | Judges | Trained on |

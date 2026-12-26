@@ -116,9 +116,12 @@ class Check(BaseModel):
 def read_report(text: str) -> dict:
     """The first row of an uploaded CSV, checked for every column the model needs."""
     try:
-        row = next(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))), None)
+        rows = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+        row, extra = next(rows, None), next(rows, None)
     except csv.Error:
-        row = None
+        row = extra = None
+    if extra is not None:
+        raise HTTPException(422, "This file has more than one record. Upload a report about one program.")
     needed = ("md5", *NUMERIC, *(column for column, _ in FLAGS))
     if row is None or any(row.get(name) is None for name in needed):
         raise HTTPException(422, "This is not a file report. Download a sample to see the format.")

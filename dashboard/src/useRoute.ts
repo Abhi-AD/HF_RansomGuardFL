@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 
 export const PAGES = [
   ["", "Home", ""],
-  ["overview", "Overview", "Is anything wrong, and where?"],
-  ["monitor", "Live monitor", "Simulate an attack and read the incident log."],
+  ["monitor", "Live monitor", "What is happening now. Simulate an attack and read the incident log."],
+  ["history", "History", "Past attacks: when, where and how often."],
   ["learning", "Learning", "Is learning together better than learning alone?"],
   ["research", "Research", "The federated model from our ML notebooks, and how far to trust it."],
   ["data", "Data", "What the file scanner learned from."],
@@ -13,7 +13,8 @@ export const PAGES = [
 export type Page = (typeof PAGES)[number][0];
 
 function read(): { page: Page; anchor: string | null } {
-  const name = window.location.hash.replace(/^#\/?/, "");
+  let name = window.location.hash.replace(/^#\/?/, "");
+  if (name === "overview") name = "history"; // its old name, kept for bookmarks
   if (name === "alerts") return { page: "monitor", anchor: "alerts" }; // the log lives there
   return { page: PAGES.find(([id]) => id === name)?.[0] ?? "", anchor: null };
 }

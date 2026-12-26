@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { startTraining, type Run } from "./api";
+import { AttackHistory } from "./components/AttackHistory";
 import { AttackPopup } from "./components/AttackPopup";
 import { FileCheck } from "./components/FileCheck";
 import { Guard } from "./components/Guard";
 import { Learning } from "./components/Learning";
 import { Monitor } from "./components/Monitor";
 import { Network } from "./components/Network";
-import { Overview } from "./components/Overview";
 import { Research } from "./components/Research";
 import { TrainingData } from "./components/TrainingData";
 import { percent } from "./format";
@@ -97,7 +97,7 @@ export function App() {
               }}>
                 {training ? "Training…" : ready ? "Train again" : "Start training"}
               </button>
-              <a className="button" href="#/overview">See the overview</a>
+              <a className="button" href="#/monitor">Open the live monitor</a>
               {training && (
                 <div className="progress">
                   <progress max={run.total_rounds} value={run.rounds.length} aria-label="Training progress" />
@@ -125,7 +125,7 @@ export function App() {
           ))}
         </ul>
         </>}
-        {page === "overview" && <Overview machines={machines} alerts={snapshot?.alerts ?? []} ready={ready} />}
+        {page === "history" && <AttackHistory machines={machines} alerts={snapshot?.alerts ?? []} />}
         {page === "research" && <Research connected={connected} />}
         {page === "data" && <TrainingData connected={connected} />}
         {page === "learning" && <Learning run={run} learners={machines.map((m) => m.id)} />}

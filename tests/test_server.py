@@ -231,6 +231,9 @@ def test_an_uploaded_sample_gets_a_report(server, clients):
 
     for bad in ("", "hello", "md5,sha1\nabc,def\n"):
         assert server.post("/api/files/report", json={"csv": bad}).status_code == 422
+    twice = sample.text + sample.text.splitlines()[1] + "\n"  # a dataset, not a report
+    refused = server.post("/api/files/report", json={"csv": twice})
+    assert refused.status_code == 422 and "more than one record" in refused.json()["detail"]
 
 
 def test_the_research_results_and_second_opinion(server):
